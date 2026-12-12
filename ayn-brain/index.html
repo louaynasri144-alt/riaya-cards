@@ -104,6 +104,7 @@ input,select{width:100%;font:inherit;padding:9px 11px;border-radius:10px;border:
 
   <div class="pane on" id="pSens">
     <div class="row"><button class="pri" id="bSer">🔌 ربط ESP32 الحساسات (USB)</button><button id="bSim">▶️ بيانات تجريبية</button></div>
+    <div class="row"><button class="pri" id="bScr">📟 ربط الشاشة اللمسية (ESP32 CYD)</button></div>
     <div class="grid" style="margin-top:12px">
       <div class="stat" id="sHr"><small>نبض القلب</small><b id="vHr">—</b><small>نبضة/دقيقة</small></div>
       <div class="stat" id="sSp"><small>الأكسجين</small><b id="vSp">—</b><small>SpO₂ %</small></div>
@@ -173,14 +174,14 @@ const ar=c=>AR[c]||'شيء';
 /* ---------- log + speech ---------- */
 function log(t){const d=new Date().toLocaleTimeString('ar-TN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});$('#log').insertAdjacentHTML('afterbegin',`<div>[${d}] ${t}</div>`)}
 function pickVoice(){const vs=speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith('ar'));const sel=$('#sVoice');sel.innerHTML=vs.map((v,i)=>`<option value="${i}">${v.name} (${v.lang})</option>`).join('')||'<option>لا يوجد صوت عربي — ثبّت اللغة العربية في ويندوز</option>';
-  const male=/Hedi|Hamed|Shakir|Bassel|Taim|Fahed|Rami|Moaz|Omar|Hamdan|Jamal|Saleh|Ali\b|Naayf|Majed|Tarik|Kareem/i,fem=/Reem|Zariyah|Salma|Iman|Amany|Layla|Mouna|Noura|Sana|Laila|Aisha|Fatima|Hoda|Amal|Rana|Moza|Hala|Hoda/i;const wantM=($('#sGender')?.value||'m')==='m';
+  const male=/Hedi|Hamed|Shakir|Bassel|Taim|Fahed|Rami|Moaz|Omar|Hamdan|Jamal|Saleh|Ali\b|Naayf|Majed|Maged|Tarik|Kareem/i,fem=/Reem|Zariyah|Salma|Iman|Amany|Layla|Mouna|Noura|Sana|Laila|Aisha|Fatima|Hoda|Amal|Rana|Moza|Hala|Hoda/i;const wantM=($('#sGender')?.value||'m')==='m';
   const rank=v=>(wantM?(male.test(v.name)?30:fem.test(v.name)?-20:0):(fem.test(v.name)?30:male.test(v.name)?-20:0))+(v.lang==='ar-TN'?10:0)+(/online|natural/i.test(v.name)?5:0)+(v.lang==='ar-SA'?2:0);
   const best=vs.slice().sort((a,b)=>rank(b)-rank(a))[0];S.voices=vs;S.voice=best||null;if(best)sel.value=vs.indexOf(best);$('#tVoice').classList.toggle('on',!!best)}
 speechSynthesis.onvoiceschanged=pickVoice;
 function say(text,{key=text,cool=6000,urgent=false}={}){const now=Date.now();if(!urgent&&S.lastSay[key]&&now-S.lastSay[key]<cool)return;S.lastSay[key]=now;
-  $('#sub').textContent=text;log('🔊 '+text);if(urgent)speechSynthesis.cancel();else if(speechSynthesis.speaking&&speechSynthesis.pending)return;
+  $('#sub').textContent=text;log('🔊 '+text);try{scrMsg(text)}catch(e){}if(urgent)speechSynthesis.cancel();else if(speechSynthesis.speaking&&speechSynthesis.pending)return;
   if(speechSynthesis.speaking&&S.spT&&now-S.spT>15000)speechSynthesis.cancel();speechSynthesis.resume();
-  const u=new SpeechSynthesisUtterance(text);u.lang=S.voice?S.voice.lang:'ar-TN';if(S.voice)u.voice=S.voice;u.rate=S.rate;u.pitch=(($('#sGender')?.value||'m')==='m'&&!/Hedi|Hamed|Shakir|Bassel|Taim|Fahed|Rami|Moaz|Omar|Hamdan|Jamal|Saleh/i.test(S.voice?.name||''))?.75:1;u.onstart=()=>S.spT=Date.now();u.onend=()=>S.spT=0;speechSynthesis.speak(u)}
+  const u=new SpeechSynthesisUtterance(text);u.lang=S.voice?S.voice.lang:'ar-TN';if(S.voice)u.voice=S.voice;u.rate=S.rate;u.pitch=(($('#sGender')?.value||'m')==='m'&&!/Hedi|Hamed|Shakir|Bassel|Taim|Fahed|Rami|Moaz|Omar|Hamdan|Jamal|Saleh|Maged|Majed/i.test(S.voice?.name||''))?.75:1;u.onstart=()=>S.spT=Date.now();u.onend=()=>S.spT=0;speechSynthesis.speak(u)}
 
 /* ---------- storage ---------- */
 function b64(f){const u=new Uint8Array(f.buffer);let s='';for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -190,10 +191,10 @@ function load(){try{S.samples=(JSON.parse(localStorage.getItem('ayn.samples')||'
 
 /* ---------- camera ---------- */
 const v=$('#v'),ov=$('#ov'),ctx=ov.getContext('2d'),work=document.createElement('canvas'),wctx=work.getContext('2d',{willReadFrequently:true});
-const BADCAM=/\bIR\b|infra|virtual|obs|snap|manycam|droidcam/i;
+const BADCAM=/\bIR\b|infra|virtual|obs|snap|manycam/i;const MOBILE=/iPhone|iPad|Android/i.test(navigator.userAgent);
 async function startCam(id){if(S.stream)S.stream.getTracks().forEach(t=>{t.onended=t.onmute=null;t.stop()});
-  if(!id){try{const cs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.label);const good=cs.find(c=>!BADCAM.test(c.label));if(good)id=good.deviceId}catch(e){}}
-  S.stream=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id},width:640,height:480}:{width:640,height:480}});v.srcObject=S.stream;await v.play();$('#tCam').classList.add('on');
+  if(!id&&!MOBILE){try{const cs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.label);const good=cs.find(c=>!BADCAM.test(c.label));if(good)id=good.deviceId}catch(e){}}
+  S.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:id?{deviceId:{exact:id},width:640,height:480}:(MOBILE?{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}}:{width:640,height:480})});v.srcObject=S.stream;await v.play();$('#tCam').classList.add('on');
   const tr=S.stream.getVideoTracks()[0];S.camId=tr.getSettings().deviceId;const re=()=>{if(S.reT)return;S.reT=setTimeout(async()=>{S.reT=null;log('🔄 إعادة تشغيل الكاميرا');try{await startCam(S.camId)}catch(e){log('⚠️ '+e.message)}},600)};tr.onended=re;tr.onmute=re;
   const cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');$('#sCam').innerHTML=cams.map(c=>`<option value="${c.deviceId}">${c.label||'كاميرا'}</option>`).join('');$('#sCam').value=S.camId}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&v.paused)v.play().catch(()=>{})});
@@ -242,7 +243,7 @@ function showQR(m){const q=qrcode(0,'M');q.stringToBytes=qrcode.stringToBytesFun
 $('#bMedAdd').onclick=()=>{const m={name:$('#mName').value.trim(),dose:$('#mDose').value.trim()||'حبة واحدة',times:$('#mTimes').value.split(/[,،]/).map(s=>s.trim()).filter(Boolean),how:$('#mHow').value.trim()||'حسب وصفة الطبيب',done:{}};if(!m.name||!m.times.length){say('اكتب اسم الدواء والأوقات',{urgent:true});return}S.meds=S.meds.filter(x=>x.name!==m.name);S.meds.push(m);save();renderMeds();showQR(m);say('تمت إضافة '+m.name,{urgent:true})};
 $('#bMedPrint').onclick=()=>{const w=open('');w.document.write('<html dir="rtl"><body style="font-family:sans-serif">'+$('#qrbox').innerHTML+'<script>print()<\/script></body></html>')};
 $('#meds').onclick=e=>{const d=e.target.dataset;if(d.q)showQR(S.meds[d.q]);if(d.s)say(medSpeech(S.meds[d.s]),{urgent:true});if(d.x){S.meds.splice(d.x,1);save();renderMeds()}};
-function medReminders(){const n=new Date(),hm=n.toTimeString().slice(0,5),day=n.toDateString();for(const m of S.meds){if(m.times.includes(hm)){m.done=m.done||{};if(m.done[day+hm])continue;m.done[day+hm]=1;save();say(`${$('#sUser').value}، حان وقت دواء ${m.name}. ${m.dose}، ${m.how}.`,{urgent:true})}}}
+function medReminders(){const n=new Date(),hm=n.toTimeString().slice(0,5),day=n.toDateString();for(const m of S.meds){if(m.times.includes(hm)){m.done=m.done||{};if(m.done[day+hm])continue;m.done[day+hm]=1;save();scrSend({a:'med'});say(`${$('#sUser').value}، حان وقت دواء ${m.name}. ${m.dose}، ${m.how}.`,{urgent:true})}}}
 
 function readQR(){work.width=v.videoWidth;work.height=v.videoHeight;wctx.drawImage(v,0,0);const im=wctx.getImageData(0,0,work.width,work.height);const r=jsQR(im.data,im.width,im.height,{inversionAttempts:'dontInvert'});if(!r)return null;
   let txt=r.data;try{txt=decodeURIComponent(escape(r.data))}catch(e){}return{txt,loc:r.location}}
@@ -313,7 +314,7 @@ async function loop(){requestAnimationFrame(loop);if(S.busy||!S.coco||v.readySta
 function onSens(j){S.sens=j;const set=(id,val,bad)=>{$('#v'+id).textContent=val;$('#s'+id).classList.toggle('alert',!!bad)};
   if(j.hr!=null)set('Hr',j.hr||'—',j.hr&&(j.hr<45||j.hr>130));if(j.spo2!=null)set('Sp',j.spo2||'—',j.spo2&&j.spo2<92);
   set('Fall',j.fall?'سقوط!':'مستقر',j.fall);if(j.dist!=null)set('Dist',j.dist,j.dist>0&&j.dist<60);if(j.ground!=null)set('Hole',j.hole?'حفرة!':j.step?'درج':j.ground,j.hole||j.step);$('#vSos').textContent=j.sos?'مضغوط':'—';
-  if(j.fall)emergency('سقوط مفاجئ');if(j.sos)emergency('ضغط زر النجدة');
+  scrObst(j);if(j.fall)emergency('سقوط مفاجئ');if(j.sos)emergency('ضغط زر النجدة');
   if(j.hole)say('انتبه، حفرة أو درج نازل أمامك',{key:'hole',cool:4000,urgent:true});if(j.step)say('انتبه، درج أو عتبة أمامك',{key:'step',cool:5000});
   if(j.dist>0&&j.dist<60)say(`عائق أمامك على بعد ${j.dist} سنتيمتر`,{key:'us',cool:4000});
   if(j.hr&&(j.hr>130||j.hr<45))say(`تنبيه: نبض القلب ${j.hr}`,{key:'hr',cool:20000});if(j.spo2&&j.spo2<92)say(`تنبيه: نسبة الأكسجين ${j.spo2} بالمئة`,{key:'sp',cool:20000})}
@@ -322,11 +323,31 @@ $('#bSer').onclick=async()=>{if(!('serial'in navigator)){say('افتح الصف�
 let simT=null;$('#bSim').onclick=()=>{if(simT){clearInterval(simT);simT=null;$('#bSim').textContent='▶️ بيانات تجريبية';return}$('#bSim').textContent='⏹️ إيقاف التجربة';let k=0;
   simT=setInterval(()=>{k++;onSens({hr:72+Math.round(Math.sin(k/5)*4),spo2:98,dist:k%40===20?45:180,ground:k%55===30?150:118,hole:k%55===30?1:0,step:0,fall:0,sos:0})},500);log('بيانات تجريبية (محاكاة) — ليست من الحساسات')};
 
+/* ---------- ESP32 CYD touch screen (USB serial) ---------- */
+const SCR={port:null,w:null,q:Promise.resolve(),obstT:0,clrT:null};
+function scrSend(o){if(!SCR.w)return;const line=JSON.stringify(o)+'\n';SCR.q=SCR.q.then(()=>SCR.w.write(new TextEncoder().encode(line))).catch(e=>log('⚠️ شاشة: '+e.message))}
+function scrMsg(text){if(!SCR.w)return;const W=296,H=26,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);g.fillStyle='#fff';g.direction='rtl';g.textAlign='right';g.textBaseline='middle';
+  let sz=19;g.font=`700 ${sz}px "IBM Plex Sans Arabic",Tahoma,Arial`;let t=text;while(g.measureText(t).width>W-4&&sz>13){sz--;g.font=`700 ${sz}px "IBM Plex Sans Arabic",Tahoma,Arial`}while(g.measureText(t).width>W-4&&t.length>4)t=t.slice(0,-2);if(t!==text)t+='…';
+  g.fillText(t,W-2,H/2+1);const d=g.getImageData(0,0,W,H).data,bpr=Math.ceil(W/8),out=new Uint8Array(bpr*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(d[(y*W+x)*4]>110)out[y*bpr+(x>>3)]|=0x80>>(x&7);
+  let b='';out.forEach(v=>b+=String.fromCharCode(v));scrSend({m:btoa(b)})}
+function scrStatus(){const j=S.sens||{};scrSend({s:{mode:S.mode,hr:j.hr||0,spo2:j.spo2||0,dist:j.dist||0,sens:(Date.now()-(S.sensT||0)<3000)?1:0,hm:new Date().toTimeString().slice(0,5)}})}
+function scrObst(j){S.sensT=Date.now();if(!SCR.w)return;const bad=(j.dist>0&&j.dist<45)?'obstacle':j.hole?'hole':null;if(bad&&Date.now()-SCR.obstT>10000){SCR.obstT=Date.now();scrSend({a:bad});clearTimeout(SCR.clrT);SCR.clrT=setTimeout(()=>scrSend({a:'clear'}),3500)}}
+function nextMed(){const n=new Date(),now=n.getHours()*60+n.getMinutes();let best=null;for(const m of S.meds)for(const t of m.times){const [h,mi]=t.split(':').map(Number);const d=(h*60+mi-now+1440)%1440;if(!best||d<best.d)best={d,m,t}}return best}
+function scrCmd(j){log('📟 الشاشة: '+j.cmd+(j.v?' '+j.v:''));const c=j.cmd;
+  if(c==='mode')return setMode(j.v);if(c==='ask')return describe(S.lastDets||[]);if(c==='repeat')return say($('#sub').textContent||'مرحباً، أنا عين',{urgent:true});
+  if(c==='health'){const s=S.sens||{};return say(`نبض القلب ${s.hr||'غير متوفر'}، الأكسجين ${s.spo2||'غير متوفر'}`,{urgent:true})}
+  if(c==='med'){const b=nextMed();if(!b)return say('ما فماش أدوية مسجّلة',{urgent:true});const h=Math.floor(b.d/60),mi=b.d%60;return say(`الدواء القادم ${b.m.name} على الساعة ${b.t}، ${b.m.dose}، ${b.m.how}. باقي ${h?h+' ساعة و':''}${mi} دقيقة.`,{urgent:true})}
+  if(c==='sos')return emergency('ضغط زر النجدة من الشاشة');if(c==='ack'){if($('#sos').classList.contains('on')&&(j.v==='sos'||j.v==='fall')){$('#sos').classList.remove('on');say('تم الإلغاء من الشاشة',{urgent:true})}return}}
+$('#bScr').onclick=async()=>{if(!('serial'in navigator)){say('افتح الصفحة في متصفح إيدج أو كروم',{urgent:true});return}
+  try{const port=await navigator.serial.requestPort();await port.open({baudRate:115200,bufferSize:8192});SCR.port=port;SCR.w=port.writable.getWriter();$('#bScr').textContent='📟 الشاشة متصلة ✓';say('تم ربط الشاشة',{urgent:true});
+    scrStatus();scrMsg($('#sub').textContent||'مرحباً، أنا عين');if(!SCR.iv)SCR.iv=setInterval(scrStatus,1000);
+    const rd=port.readable.pipeThrough(new TextDecoderStream()).getReader();let buf='';for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!l.startsWith('{'))continue;try{const j=JSON.parse(l);if(j.src==='screen'){if(j.cmd)scrCmd(j)}else onSens(j)}catch(e){}}}}
+  catch(e){log('⚠️ الشاشة: '+e.message);SCR.w=null;$('#bScr').textContent='📟 ربط الشاشة اللمسية (ESP32 CYD)'}};
 /* ---------- emergency ---------- */
-function emergency(why){if($('#sos').classList.contains('on'))return;$('#sos').classList.add('on');say(`حالة طوارئ: ${why}. أتصل بالعائلة الآن.`,{urgent:true});
+function emergency(why){if($('#sos').classList.contains('on'))return;$('#sos').classList.add('on');scrSend({a:/سقوط/.test(why)?'fall':'sos'});say(`حالة طوارئ: ${why}. أتصل بالعائلة الآن.`,{urgent:true});
   const fin=loc=>{$('#sosTxt').innerHTML=`${why} — ${$('#sUser').value}<br>العائلة: ${$('#sPhone').value}<br>${loc}<br>نبض: ${S.sens.hr||'—'} · أكسجين: ${S.sens.spo2||'—'}%`};fin('جاري تحديد الموقع…');
   navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>fin(`الموقع: ${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`),()=>fin('الموقع: قصر العلوم بالمنستير (تقريبي)'),{timeout:6000}):fin('')}
-$('#bSOS').onclick=()=>emergency('ضغط زر النجدة');$('#bSosOff').onclick=()=>{$('#sos').classList.remove('on');say('تم الإلغاء. الحمد لله على السلامة',{urgent:true})};
+$('#bSOS').onclick=()=>emergency('ضغط زر النجدة');$('#bSosOff').onclick=()=>{$('#sos').classList.remove('on');scrSend({a:'clear'});say('تم الإلغاء. الحمد لله على السلامة',{urgent:true})};
 
 /* ---------- voice commands ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
