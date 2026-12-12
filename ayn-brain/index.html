@@ -350,10 +350,20 @@ $('#bExp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObj
 $('#bImp').onclick=()=>$('#fImp').click();$('#fImp').onchange=async e=>{const t=await e.target.files[0].text();localStorage.setItem('ayn.samples',t);load();renderClasses();say('تم الاسترجاع',{urgent:true})};
 setInterval(medReminders,20000);
 
+
+async function cachedLoad(key,fromCache,fromNet){
+  try{const ks=await tf.io.listModels();if(ks['indexeddb://'+key]){const m=await fromCache('indexeddb://'+key);return {m,cached:true}}}catch(e){console.warn('cache miss',e)}
+  const m=await fromNet();try{await m.model.save('indexeddb://'+key)}catch(e){console.warn('save fail',e)}return {m,cached:false};
+}
+async function loadModels(bar){
+  const t0=Date.now();let done=0;const tick=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);$('#ldtxt').innerHTML='تحميل نماذج الذكاء الاصطناعي… '+s+' ث<br><small style="color:#8fb0bb">أوّل مرّة برك تاخو قريب دقيقة (~30MB) — بعدها تتحلّ في ثواني من الذاكرة</small>'},500);
+  const p1=cachedLoad('ayn-coco',u=>cocoSsd.load({base:'lite_mobilenet_v2',modelUrl:u}),()=>cocoSsd.load({base:'lite_mobilenet_v2'})).then(r=>{done++;bar.style.width=(35+done*30)+'%';return r});
+  const p2=cachedLoad('ayn-mnet',u=>mobilenet.load({version:2,alpha:1,modelUrl:u}),()=>mobilenet.load({version:2,alpha:1})).then(r=>{done++;bar.style.width=(35+done*30)+'%';return r});
+  try{const [a,b]=await Promise.all([p1,p2]);S.coco=a.m;S.net=b.m;console.log('models',a.cached,b.cached,(Date.now()-t0)+'ms')}finally{clearInterval(tick)}
+}
 (async()=>{load();renderClasses();renderMeds();pickVoice();const bar=$('#ldbar');
-  try{bar.style.width='15%';await startCam();bar.style.width='35%';$('#ldtxt').textContent='تحميل نموذج كشف الأشياء…';S.coco=await cocoSsd.load({base:'lite_mobilenet_v2'});bar.style.width='70%';
-    $('#ldtxt').textContent='تحميل نموذج التعرّف…';S.net=await mobilenet.load({version:2,alpha:1});bar.style.width='100%';$('#tAI').classList.add('on');$('#ldtxt').textContent='تعليم الأوراق النقدية التونسية…';await builtinMoney();$('#ldtxt').textContent='تعليم الأدوية…';await builtinMeds();renderClasses();renderPlaces();$('#ldbar').parentElement.remove();$('#ldtxt').innerHTML='<div style="font-size:15px;color:#8fb0bb;margin-bottom:14px">النماذج جاهزة ✓ الكاميرا ✓ الأدوية والنقود متعلّمة ✓</div><button id="bStart" class="pri" style="font-size:26px;padding:18px 46px;border-radius:18px">▶ ابدأ عين</button>';
-    $('#bStart').onclick=()=>{try{speechSynthesis.cancel();speechSynthesis.resume();actx=actx||new AudioContext();actx.resume()}catch(e){}$('#loading').remove();say(`مرحباً، أنا عين، مساعدك الذكي. أنا جاهز.`,{urgent:true});loop();setInterval(darkCheck,2000)}}catch(e){$('#ldtxt').innerHTML='⚠️ '+e.message+'<br><small>اسمح باستعمال الكاميرا وتأكد من الإنترنت</small>'}})();
+  try{bar.style.width='15%';await startCam();S.dc=setInterval(darkCheck,2000);bar.style.width='35%';await loadModels(bar);bar.style.width='100%';try{const tr=S.stream&&S.stream.getVideoTracks()[0];if(!tr||tr.readyState!=='live'||v.readyState<2)await startCam(S.camId)}catch(e){}$('#tAI').classList.add('on');$('#ldtxt').textContent='تعليم الأوراق النقدية التونسية…';await builtinMoney();$('#ldtxt').textContent='تعليم الأدوية…';await builtinMeds();renderClasses();renderPlaces();$('#ldbar').parentElement.remove();$('#ldtxt').innerHTML='<div style="font-size:15px;color:#8fb0bb;margin-bottom:14px">النماذج جاهزة ✓ الكاميرا ✓ الأدوية والنقود متعلّمة ✓</div><button id="bStart" class="pri" style="font-size:26px;padding:18px 46px;border-radius:18px">▶ ابدأ عين</button>';
+    $('#bStart').onclick=()=>{try{speechSynthesis.cancel();speechSynthesis.resume();actx=actx||new AudioContext();actx.resume()}catch(e){}$('#loading').remove();say(`مرحباً، أنا عين، مساعدك الذكي. أنا جاهز.`,{urgent:true});loop()}}catch(e){$('#ldtxt').innerHTML='⚠️ '+e.message+'<br><small>اسمح باستعمال الكاميرا وتأكد من الإنترنت</small>'}})();
 </script>
 </body>
 </html>
