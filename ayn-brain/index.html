@@ -63,7 +63,7 @@ input,select{width:100%;font:inherit;padding:9px 11px;border-radius:10px;border:
   <div><h1>عين AYN · المساعد الذكي</h1><small>نظارة ذكية للمكفوفين — منصة رعاية · مهرجان العلوم · قصر العلوم بالمنستير</small></div>
   <div class="pill">
     <span class="tag" id="tCam">الكاميرا</span><span class="tag" id="tAI">الذكاء الاصطناعي</span>
-    <span class="tag" id="tVoice">الصوت العربي</span><span class="tag" id="tMic">الأوامر الصوتية</span><span class="tag" id="tSer">الحساسات</span>
+    <span class="tag" id="tVoice">الصوت العربي</span><span class="tag" id="tMic">الأوامر الصوتية</span><span class="tag" id="tSer">الحساسات</span><span class="tag" id="tScr">الشاشة</span>
   </div>
 </header>
 
@@ -318,8 +318,7 @@ function onSens(j){S.sens=j;const set=(id,val,bad)=>{$('#v'+id).textContent=val;
   if(j.hole)say('انتبه، حفرة أو درج نازل أمامك',{key:'hole',cool:4000,urgent:true});if(j.step)say('انتبه، درج أو عتبة أمامك',{key:'step',cool:5000});
   if(j.dist>0&&j.dist<60)say(`عائق أمامك على بعد ${j.dist} سنتيمتر`,{key:'us',cool:4000});
   if(j.hr&&(j.hr>130||j.hr<45))say(`تنبيه: نبض القلب ${j.hr}`,{key:'hr',cool:20000});if(j.spo2&&j.spo2<92)say(`تنبيه: نسبة الأكسجين ${j.spo2} بالمئة`,{key:'sp',cool:20000})}
-$('#bSer').onclick=async()=>{if(!('serial'in navigator)){say('افتح الصفحة في متصفح إيدج أو كروم',{urgent:true});return}try{const port=await navigator.serial.requestPort();await port.open({baudRate:115200});$('#tSer').classList.add('on');say('تم ربط الحساسات',{urgent:true});
-  const rd=port.readable.pipeThrough(new TextDecoderStream()).getReader();let buf='';for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(l.startsWith('{'))try{onSens(JSON.parse(l))}catch(e){}}}}catch(e){log('⚠️ '+e.message)}};
+$('#bSer').onclick=async()=>{if(!('serial'in navigator)){say('افتح الصفحة في متصفح إيدج أو كروم',{urgent:true});return}try{const port=await navigator.serial.requestPort();attachPort(port,'يدوي');say('تم ربط الحساسات',{urgent:true})}catch(e){log('⚠️ '+e.message)}};
 let simT=null;$('#bSim').onclick=()=>{if(simT){clearInterval(simT);simT=null;$('#bSim').textContent='▶️ بيانات تجريبية';return}$('#bSim').textContent='⏹️ إيقاف التجربة';let k=0;
   simT=setInterval(()=>{k++;onSens({hr:72+Math.round(Math.sin(k/5)*4),spo2:98,dist:k%40===20?45:180,ground:k%55===30?150:118,hole:k%55===30?1:0,step:0,fall:0,sos:0})},500);log('بيانات تجريبية (محاكاة) — ليست من الحساسات')};
 
@@ -338,11 +337,18 @@ function scrCmd(j){log('📟 الشاشة: '+j.cmd+(j.v?' '+j.v:''));const c=j.c
   if(c==='health'){const s=S.sens||{};return say(`نبض القلب ${s.hr||'غير متوفر'}، الأكسجين ${s.spo2||'غير متوفر'}`,{urgent:true})}
   if(c==='med'){const b=nextMed();if(!b)return say('ما فماش أدوية مسجّلة',{urgent:true});const h=Math.floor(b.d/60),mi=b.d%60;return say(`الدواء القادم ${b.m.name} على الساعة ${b.t}، ${b.m.dose}، ${b.m.how}. باقي ${h?h+' ساعة و':''}${mi} دقيقة.`,{urgent:true})}
   if(c==='sos')return emergency('ضغط زر النجدة من الشاشة');if(c==='ack'){if($('#sos').classList.contains('on')&&(j.v==='sos'||j.v==='fall')){$('#sos').classList.remove('on');say('تم الإلغاء من الشاشة',{urgent:true})}return}}
+const PORTS=new Set();
+async function attachPort(port,why){if(PORTS.has(port))return;PORTS.add(port);
+  try{if(!port.readable)await port.open({baudRate:115200,bufferSize:8192})}catch(e){PORTS.delete(port);log('⚠️ USB: '+e.message+' (سكّر Serial Monitor متاع Arduino)');return}
+  const rd=port.readable.pipeThrough(new TextDecoderStream()).getReader();let buf='',sens=false;
+  try{for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!l.startsWith('{'))continue;let j;try{j=JSON.parse(l)}catch(e){continue}
+      if(j.src==='screen'){if(SCR.port!==port){SCR.port=port;try{SCR.w=port.writable.getWriter()}catch(e){}$('#bScr').textContent='📟 الشاشة متصلة ✓';$('#tScr')&&$('#tScr').classList.add('on');log('📟 الشاشة اتّربطت ('+why+')');scrStatus();scrMsg($('#sub').textContent||'مرحباً، أنا عين');if(!SCR.iv)SCR.iv=setInterval(scrStatus,1000)}if(j.cmd)scrCmd(j)}
+      else{if(!sens){sens=true;$('#tSer').classList.add('on');log('🔌 الحساسات اتّربطت ('+why+')')}onSens(j)}}}}
+  catch(e){}finally{PORTS.delete(port);if(SCR.port===port){SCR.port=null;SCR.w=null;$('#bScr').textContent='📟 ربط الشاشة اللمسية (ESP32 CYD)';$('#tScr')&&$('#tScr').classList.remove('on');log('📟 الشاشة تفصلت')}if(sens)$('#tSer').classList.remove('on');try{await port.close()}catch(e){}}}
+async function autoPorts(why){if(!('serial'in navigator))return;try{for(const p of await navigator.serial.getPorts())attachPort(p,why)}catch(e){}}
+if('serial'in navigator){navigator.serial.addEventListener('connect',e=>setTimeout(()=>attachPort(e.target,'تركيب USB'),1500));autoPorts('تلقائي');setInterval(()=>autoPorts('تلقائي'),5000)}
 $('#bScr').onclick=async()=>{if(!('serial'in navigator)){say('افتح الصفحة في متصفح إيدج أو كروم',{urgent:true});return}
-  try{const port=await navigator.serial.requestPort();await port.open({baudRate:115200,bufferSize:8192});SCR.port=port;SCR.w=port.writable.getWriter();$('#bScr').textContent='📟 الشاشة متصلة ✓';say('تم ربط الشاشة',{urgent:true});
-    scrStatus();scrMsg($('#sub').textContent||'مرحباً، أنا عين');if(!SCR.iv)SCR.iv=setInterval(scrStatus,1000);
-    const rd=port.readable.pipeThrough(new TextDecoderStream()).getReader();let buf='';for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!l.startsWith('{'))continue;try{const j=JSON.parse(l);if(j.src==='screen'){if(j.cmd)scrCmd(j)}else onSens(j)}catch(e){}}}}
-  catch(e){log('⚠️ الشاشة: '+e.message);SCR.w=null;$('#bScr').textContent='📟 ربط الشاشة اللمسية (ESP32 CYD)'}};
+  try{const port=await navigator.serial.requestPort();attachPort(port,'يدوي');say('تم ربط الشاشة. من توّا تتربط وحدها',{urgent:true})}catch(e){log('⚠️ الشاشة: '+e.message)}};
 /* ---------- emergency ---------- */
 function emergency(why){if($('#sos').classList.contains('on'))return;$('#sos').classList.add('on');scrSend({a:/سقوط/.test(why)?'fall':'sos'});say(`حالة طوارئ: ${why}. أتصل بالعائلة الآن.`,{urgent:true});
   const fin=loc=>{$('#sosTxt').innerHTML=`${why} — ${$('#sUser').value}<br>العائلة: ${$('#sPhone').value}<br>${loc}<br>نبض: ${S.sens.hr||'—'} · أكسجين: ${S.sens.spo2||'—'}%`};fin('جاري تحديد الموقع…');
