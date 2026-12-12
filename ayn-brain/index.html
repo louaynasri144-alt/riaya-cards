@@ -74,6 +74,7 @@ input,select{width:100%;font:inherit;padding:9px 11px;border-radius:10px;border:
     <div class="hud"><span id="hMode">الوضع: تلقائي</span><span id="hFps">—</span></div>
     <div class="sub" id="sub">مرحباً، أنا عين. جاهز لمساعدتك.</div>
   </div>
+  <div style="display:flex;gap:8px;margin:10px 0"><input id="qIn" placeholder="🤖 اسأل عين أي سؤال… (أو قول: يا عين …)"><button class="pri" id="bAsk" style="white-space:nowrap">اسأل</button></div>
   <div class="modes" id="modes">
     <button data-m="auto" class="on">🤖 تلقائي</button>
     <button data-m="walk">🚶 الطريق</button>
@@ -82,6 +83,7 @@ input,select{width:100%;font:inherit;padding:9px 11px;border-radius:10px;border:
     <button data-m="med">💊 الأدوية</button>
     <button data-m="read">📷 وصف المشهد</button>
     <button data-m="home">🏠 أماكن الدار</button>
+    <button data-m="hand">✋ الإشارات</button>
   </div>
   <div class="row" style="margin-top:10px">
     <button class="pri" id="bMic">🎙️ تشغيل الأوامر الصوتية</button>
@@ -349,6 +351,31 @@ async function autoPorts(why){if(!('serial'in navigator))return;try{for(const p 
 if('serial'in navigator){navigator.serial.addEventListener('connect',e=>setTimeout(()=>attachPort(e.target,'تركيب USB'),1500));autoPorts('تلقائي');setInterval(()=>autoPorts('تلقائي'),5000)}
 $('#bScr').onclick=async()=>{if(!('serial'in navigator)){say('افتح الصفحة في متصفح إيدج أو كروم',{urgent:true});return}
   try{const port=await navigator.serial.requestPort();attachPort(port,'يدوي');say('تم ربط الشاشة. من توّا تتربط وحدها',{urgent:true})}catch(e){log('⚠️ الشاشة: '+e.message)}};
+/* ---------- AI questions (answers anything) ---------- */
+async function askAI(q){q=(q||'').trim();if(!q)return;log('❓ '+q);say('لحظة، نفكّر في سؤالك',{urgent:true});const clean=t=>t.replace(/[*#_`>|]/g,'').replace(/\s+/g,' ').trim();
+  const sys='أنت «عين»، مساعد ذكي ولطيف لشخص كفيف في تونس. أجب بالعربية البسيطة في جملتين أو ثلاث جمل قصيرة تُقرأ بصوت عالٍ، بدون رموز ولا قوائم ولا روابط. إذا كان السؤال طبياً خطيراً انصح بالطبيب.';
+  try{const c=new AbortController();const to=setTimeout(()=>c.abort(),20000);const r=await fetch('https://text.pollinations.ai/'+encodeURIComponent(q)+'?model=openai&seed='+(Date.now()%9999)+'&system='+encodeURIComponent(sys),{signal:c.signal});clearTimeout(to);
+    if(r.ok){const a=clean(await r.text());if(a&&a.length>2&&!/^\s*[{<]/.test(a)){say(a.slice(0,600),{urgent:true});return}}}catch(e){log('⚠️ الذكاء الاصطناعي: '+e.message)}
+  try{const k=q.replace(/^(شنوة|شنو|ما هو|ما هي|من هو|من هي|شكون|علاش|كيفاش|وين)\s+/,'');const sr=await (await fetch('https://ar.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&origin=*&srsearch='+encodeURIComponent(k))).json();const tt=sr.query.search[0]?.title;
+    if(tt){const j=await (await fetch('https://ar.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(tt))).json();if(j.extract){say(clean(j.extract).split(/[.。]/).slice(0,2).join('. ')+'.',{urgent:true});return}}}catch(e){}
+  say('سامحني، ما لقيتش جواب توّا. ثبّت في الإنترنت وعاود اسأل',{urgent:true})}
+$('#bAsk').onclick=()=>{askAI($('#qIn').value);$('#qIn').value=''};$('#qIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#bAsk').click()});
+
+/* ---------- hand signs: count fingers -> needs ---------- */
+const HAND_SAY={1:'أريد ماء',2:'أريد أن آكل',3:'أريد أن أنام',4:'أحتاج المساعدة',5:'مرحباً'};
+const H={n:0,same:0,last:0,lastT:0,noneT:0};
+async function loadHands(){try{const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';const m=await import(V+'/vision_bundle.mjs');const fs=await m.FilesetResolver.forVisionTasks(V+'/wasm');
+  const mk=d=>m.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.6,minHandPresenceConfidence:.6});
+  try{S.hands=await mk('GPU')}catch(e){S.hands=await mk('CPU')}log('✋ نموذج الإشارات جاهز');setInterval(handStep,140)}catch(e){log('⚠️ الإشارات: '+e.message)}}
+function countFingers(l){const d=(a,b)=>Math.hypot(l[a].x-l[b].x,l[a].y-l[b].y);let n=0;
+  for(const [tip,pip] of [[8,6],[12,10],[16,14],[20,18]])if(d(tip,0)>d(pip,0)*1.18)n++;
+  const palm=d(5,17)||1e-3;if(d(4,17)/palm>1.55&&d(4,5)>d(3,5)*1.05)n++;return n}
+function handStep(){if(!S.hands||v.readyState<2||!['hand','auto'].includes(S.mode)||S.guide)return;let r;try{r=S.hands.detectForVideo(v,performance.now())}catch(e){return}
+  const now=Date.now();if(!r.landmarks||!r.landmarks.length){if(now-H.noneT>1500){H.last=0;H.same=0}return}H.noneT=now;const l=r.landmarks[0],n=countFingers(l);
+  // draw
+  try{const W=ov.width||v.videoWidth,Hh=ov.height||v.videoHeight;ctx.fillStyle='#ffd34d';for(const p of l){ctx.beginPath();ctx.arc(p.x*W,p.y*Hh,4,0,7);ctx.fill()}const x=Math.min(...l.map(p=>p.x))*W,y=Math.min(...l.map(p=>p.y))*Hh;ctx.font='bold 26px Segoe UI';ctx.fillStyle='#000b';ctx.fillRect(x,y-40,150,36);ctx.fillStyle='#ffd34d';ctx.fillText('✋ '+n+(HAND_SAY[n]?' · '+HAND_SAY[n]:''),x+6,y-14)}catch(e){}
+  if(n===H.n)H.same++;else{H.n=n;H.same=1}
+  const need=S.mode==='hand'?7:10;if(H.same===need&&HAND_SAY[n]&&(n!==H.last||now-H.lastT>6000)){H.last=n;H.lastT=now;say('يقول: '+HAND_SAY[n],{urgent:true});log('✋ '+n+' أصابع → '+HAND_SAY[n]);if(n===4)scrSend({a:'sos'})}}
 /* ---------- emergency ---------- */
 function emergency(why){if($('#sos').classList.contains('on'))return;$('#sos').classList.add('on');scrSend({a:/سقوط/.test(why)?'fall':'sos'});say(`حالة طوارئ: ${why}. أتصل بالعائلة الآن.`,{urgent:true});
   const fin=loc=>{$('#sosTxt').innerHTML=`${why} — ${$('#sUser').value}<br>العائلة: ${$('#sPhone').value}<br>${loc}<br>نبض: ${S.sens.hr||'—'} · أكسجين: ${S.sens.spo2||'—'}%`};fin('جاري تحديد الموقع…');
@@ -358,10 +385,10 @@ $('#bSOS').onclick=()=>emergency('ضغط زر النجدة');$('#bSosOff').oncli
 /* ---------- voice commands ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
 function setMode(m){S.mode=m;$$('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));$('#hMode').textContent='الوضع: '+$(`#modes [data-m="${m}"]`).textContent.replace(/^\S+\s/,'');
-  const msg={auto:'الوضع التلقائي',walk:'وضع الطريق، سأنبهك للعوائق',people:'وضع التعرف على الأشخاص',money:'وضع النقود، ضع الورقة أمام الكاميرا',med:'وضع الأدوية، ضع العلبة أمام الكاميرا',read:'وضع وصف المشهد',home:'وضع أماكن الدار. قل وين المطبخ مثلاً'}[m];say(msg,{urgent:true});if(m==='read'&&S.lastDets)describe(S.lastDets)}
-function command(t){log('🎙️ '+t);{const m=t.match(/(?:وين|أين|اين|خوذني|خذني|وصّلني|وصلني)\s+(?:ل|إلى|الى)?\s*(.+)/);if(m){const q=m[1].trim().replace(/[؟?]/g,'');const ps=[...new Set(S.samples.filter(s=>s.type==='place').map(s=>s.name))];const f=ps.find(n=>q.includes(n)||n.includes(q)||q.replace(/^ال/,'').includes(n.replace(/^ال/,'')));if(f)return startGuide(f)}}if(/قدام|قدّام|أمامي|امامي|شنوة|شنو|ماذا/.test(t))return describe(S.lastDets||[]);if(/فلوس|دينار|نقود|مال/.test(t))return setMode('money');if(/دوا|دواء|علاج/.test(t))return setMode('med');
+  const msg={auto:'الوضع التلقائي',walk:'وضع الطريق، سأنبهك للعوائق',people:'وضع التعرف على الأشخاص',money:'وضع النقود، ضع الورقة أمام الكاميرا',med:'وضع الأدوية، ضع العلبة أمام الكاميرا',read:'وضع وصف المشهد',home:'وضع أماكن الدار. قل وين المطبخ مثلاً',hand:'وضع الإشارات. إصبع واحد: ماء. إصبعان: أكل. ثلاثة: نوم. أربعة: مساعدة. خمسة: مرحباً'}[m];say(msg,{urgent:true});if(m==='read'&&S.lastDets)describe(S.lastDets)}
+function command(t){log('🎙️ '+t);{const q=t.match(/^\s*(?:يا\s*عين|سؤال|اسألك|نسألك)[،,\s]+(.+)/);if(q)return askAI(q[1])}{const m=t.match(/(?:وين|أين|اين|خوذني|خذني|وصّلني|وصلني)\s+(?:ل|إلى|الى)?\s*(.+)/);if(m){const q=m[1].trim().replace(/[؟?]/g,'');const ps=[...new Set(S.samples.filter(s=>s.type==='place').map(s=>s.name))];const f=ps.find(n=>q.includes(n)||n.includes(q)||q.replace(/^ال/,'').includes(n.replace(/^ال/,'')));if(f)return startGuide(f)}}if(/قدام|قدّام|أمامي|امامي|شنوة|شنو|ماذا/.test(t))return describe(S.lastDets||[]);if(/فلوس|دينار|نقود|مال/.test(t))return setMode('money');if(/دوا|دواء|علاج/.test(t))return setMode('med');
   if(/شكون|من هذا|شخص/.test(t))return setMode('people');if(/طريق|نمشي|امشي/.test(t))return setMode('walk');if(/وقت|ساعة|الساعة|تاريخ/.test(t))return tellTime();if(/نجدة|عاوني|ساعدني|النجدة/.test(t))return emergency('طلب نجدة بالصوت');
-  if(/نبض|قلب|صحة/.test(t))return say(`نبض القلب ${S.sens.hr||'غير متوفر'}، الأكسجين ${S.sens.spo2||'غير متوفر'}`,{urgent:true});if(/مجموع|قداش/.test(t))return say(`المجموع ${S.total} دينار`,{urgent:true})}
+  if(/نبض|قلب|صحة/.test(t))return say(`نبض القلب ${S.sens.hr||'غير متوفر'}، الأكسجين ${S.sens.spo2||'غير متوفر'}`,{urgent:true});if(/^\s*(?:المجموع|قداش المجموع)/.test(t))return say(`المجموع ${S.total} دينار`,{urgent:true});if(t.trim().split(/\s+/).length>=3)return askAI(t)}
 $('#bMic').onclick=()=>{if(!SR){say('الأوامر الصوتية غير متوفرة في هذا المتصفح',{urgent:true});return}if(S.mic){S.mic=false;rec.stop();$('#bMic').textContent='🎙️ تشغيل الأوامر الصوتية';$('#tMic').classList.remove('on');return}
   rec=new SR();rec.lang='ar-TN';rec.continuous=true;rec.interimResults=false;rec.onresult=e=>command(e.results[e.results.length-1][0].transcript);rec.onend=()=>{if(S.mic)try{rec.start()}catch(e){}};rec.start();S.mic=true;$('#bMic').textContent='⏹️ إيقاف الأوامر الصوتية';$('#tMic').classList.add('on');say('أنا أسمعك. قل مثلاً: شنوّة قدّامي',{urgent:true})};
 function tellTime(){const n=new Date();say(`الساعة الآن ${n.toLocaleTimeString('ar-TN',{hour:'numeric',minute:'2-digit'})}، ${n.toLocaleDateString('ar-TN',{weekday:'long',day:'numeric',month:'long'})}`,{urgent:true})}
@@ -389,7 +416,7 @@ async function loadModels(bar){
   try{const [a,b]=await Promise.all([p1,p2]);S.coco=a.m;S.net=b.m;console.log('models',a.cached,b.cached,(Date.now()-t0)+'ms')}finally{clearInterval(tick)}
 }
 (async()=>{load();renderClasses();renderMeds();pickVoice();const bar=$('#ldbar');
-  try{bar.style.width='15%';await startCam();S.dc=setInterval(darkCheck,2000);bar.style.width='35%';await loadModels(bar);bar.style.width='100%';try{const tr=S.stream&&S.stream.getVideoTracks()[0];if(!tr||tr.readyState!=='live'||v.readyState<2)await startCam(S.camId)}catch(e){}$('#tAI').classList.add('on');$('#ldtxt').textContent='تعليم الأوراق النقدية التونسية…';await builtinMoney();$('#ldtxt').textContent='تعليم الأدوية…';await builtinMeds();renderClasses();renderPlaces();$('#ldbar').parentElement.remove();$('#ldtxt').innerHTML='<div style="font-size:15px;color:#8fb0bb;margin-bottom:14px">النماذج جاهزة ✓ الكاميرا ✓ الأدوية والنقود متعلّمة ✓</div><button id="bStart" class="pri" style="font-size:26px;padding:18px 46px;border-radius:18px">▶ ابدأ عين</button>';
+  try{bar.style.width='15%';await startCam();S.dc=setInterval(darkCheck,2000);bar.style.width='35%';await loadModels(bar);bar.style.width='100%';loadHands();try{const tr=S.stream&&S.stream.getVideoTracks()[0];if(!tr||tr.readyState!=='live'||v.readyState<2)await startCam(S.camId)}catch(e){}$('#tAI').classList.add('on');$('#ldtxt').textContent='تعليم الأوراق النقدية التونسية…';await builtinMoney();$('#ldtxt').textContent='تعليم الأدوية…';await builtinMeds();renderClasses();renderPlaces();$('#ldbar').parentElement.remove();$('#ldtxt').innerHTML='<div style="font-size:15px;color:#8fb0bb;margin-bottom:14px">النماذج جاهزة ✓ الكاميرا ✓ الأدوية والنقود متعلّمة ✓</div><button id="bStart" class="pri" style="font-size:26px;padding:18px 46px;border-radius:18px">▶ ابدأ عين</button>';
     $('#bStart').onclick=()=>{try{speechSynthesis.cancel();speechSynthesis.resume();actx=actx||new AudioContext();actx.resume()}catch(e){}$('#loading').remove();say(`مرحباً، أنا عين، مساعدك الذكي. أنا جاهز.`,{urgent:true});loop()}}catch(e){$('#ldtxt').innerHTML='⚠️ '+e.message+'<br><small>اسمح باستعمال الكاميرا وتأكد من الإنترنت</small>'}})();
 </script>
 </body>
