@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>عين AYN · المساعد الذكي للمكفوفين</title>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="money_pack.js"></script>
+<script src="med_pack.js"></script>
+<style>
+:root{--bg:#07131a;--card:#0e2029;--line:#1d3a47;--tx:#e8f4f7;--mut:#8fb0bb;--acc:#2fd3b5;--acc2:#4aa8ff;--warn:#ffb020;--bad:#ff4d5e;--ok:#3ddc84}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font-family:"Segoe UI",Tahoma,"Noto Kufi Arabic",sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#0b2430,#07131a)}
+.logo{width:42px;height:42px;border-radius:12px;background:radial-gradient(circle at 50% 50%,#fff 0 18%,var(--acc) 19% 42%,#0b2430 43%);box-shadow:0 0 18px #2fd3b555}
+header h1{font-size:20px;margin:0}header small{color:var(--mut);display:block;font-size:12px}
+.pill{margin-inline-start:auto;display:flex;gap:8px;flex-wrap:wrap}
+.tag{padding:5px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:12px;color:var(--mut)}
+.tag.on{color:#04211b;background:var(--acc);border-color:var(--acc)}
+main{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;padding:14px}
+@media(max-width:1000px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.stage{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3}
+video,#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sub{position:absolute;left:0;right:0;bottom:0;padding:14px 18px;font-size:26px;font-weight:700;background:linear-gradient(0deg,#000d 40%,transparent);min-height:64px;text-shadow:0 2px 6px #000}
+.hud{position:absolute;top:10px;right:10px;left:10px;display:flex;justify-content:space-between;pointer-events:none}
+.hud span{background:#000a;padding:6px 10px;border-radius:10px;font-size:13px}
+.modes{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:12px}
+.modes button{padding:12px 6px;font-size:15px}
+button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:#12303c;color:var(--tx);padding:9px 14px;transition:.15s}
+button:hover{border-color:var(--acc)}button.pri{background:var(--acc);color:#04211b;border-color:var(--acc);font-weight:700}
+button.on{background:var(--acc2);border-color:var(--acc2);color:#031426;font-weight:700}button.bad{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.tabs button{flex:1;min-width:90px}
+.pane{display:none}.pane.on{display:block}
+label{display:block;color:var(--mut);font-size:13px;margin:8px 0 4px}
+input,select{width:100%;font:inherit;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:#081a21;color:var(--tx)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:#081a21;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.stat b{display:block;font-size:28px}.stat small{color:var(--mut)}
+.stat.alert{border-color:var(--bad);box-shadow:0 0 0 2px #ff4d5e55 inset}
+.list{display:flex;flex-direction:column;gap:8px;max-height:260px;overflow:auto;margin-top:10px}
+.item{display:flex;align-items:center;gap:10px;background:#081a21;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.item .t{flex:1}.item small{color:var(--mut);display:block}
+.log{font-size:13px;color:var(--mut);max-height:150px;overflow:auto;margin-top:10px;line-height:1.7}
+.bar{height:8px;background:#081a21;border-radius:9px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--acc);width:0}
+#sos{position:fixed;inset:0;background:#ff1f3dcc;display:none;align-items:center;justify-content:center;flex-direction:column;z-index:9;font-size:34px;font-weight:800;text-align:center;gap:14px}
+#sos.on{display:flex}#sos button{font-size:20px;background:#fff;color:#b0001a}
+.hint{font-size:12px;color:var(--mut);margin-top:6px;line-height:1.6}
+#qrbox{background:#fff;border-radius:12px;padding:10px;display:inline-block;margin-top:8px}
+#loading{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;z-index:10;font-size:20px}
+#loading .bar{width:320px}
+</style>
+</head>
+<body>
+<div id="loading"><div class="logo" style="width:80px;height:80px"></div><div id="ldtxt">جاري تحميل نماذج الذكاء الاصطناعي…</div><div class="bar"><i id="ldbar"></i></div></div>
+
+<header>
+  <div class="logo"></div>
+  <div><h1>عين AYN · المساعد الذكي</h1><small>نظارة ذكية للمكفوفين — منصة رعاية · مهرجان العلوم · قصر العلوم بالمنستير</small></div>
+  <div class="pill">
+    <span class="tag" id="tCam">الكاميرا</span><span class="tag" id="tAI">الذكاء الاصطناعي</span>
+    <span class="tag" id="tVoice">الصوت العربي</span><span class="tag" id="tMic">الأوامر الصوتية</span><span class="tag" id="tSer">الحساسات</span>
+  </div>
+</header>
+
+<main>
+<section class="card">
+  <div class="stage">
+    <video id="v" autoplay muted playsinline></video><canvas id="ov"></canvas>
+    <div class="hud"><span id="hMode">الوضع: تلقائي</span><span id="hFps">—</span></div>
+    <div class="sub" id="sub">مرحباً، أنا عين. جاهز لمساعدتك.</div>
+  </div>
+  <div class="modes" id="modes">
+    <button data-m="auto" class="on">🤖 تلقائي</button>
+    <button data-m="walk">🚶 الطريق</button>
+    <button data-m="people">👤 الأشخاص</button>
+    <button data-m="money">💵 النقود</button>
+    <button data-m="med">💊 الأدوية</button>
+    <button data-m="read">📷 وصف المشهد</button>
+    <button data-m="home">🏠 أماكن الدار</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button class="pri" id="bMic">🎙️ تشغيل الأوامر الصوتية</button>
+    <button id="bDesc">🗣️ شنوّة قدّامي؟</button>
+    <button id="bTime">🕒 الوقت والتاريخ</button>
+    <button class="bad" id="bSOS">🆘 نجدة</button>
+  </div>
+  <div class="log" id="log"></div>
+</section>
+
+<section class="card">
+  <div class="tabs">
+    <button class="on" data-p="pSens">❤️ الحساسات</button>
+    <button data-p="pTeach">🧠 التعليم</button>
+    <button data-p="pMed">💊 الأدوية</button>
+    <button data-p="pMoney">💵 النقود</button>
+    <button data-p="pHome">🏠 الدار</button>
+    <button data-p="pSet">⚙️ الإعدادات</button>
+  </div>
+
+  <div class="pane on" id="pSens">
+    <div class="row"><button class="pri" id="bSer">🔌 ربط ESP32 الحساسات (USB)</button><button id="bSim">▶️ بيانات تجريبية</button></div>
+    <div class="grid" style="margin-top:12px">
+      <div class="stat" id="sHr"><small>نبض القلب</small><b id="vHr">—</b><small>نبضة/دقيقة</small></div>
+      <div class="stat" id="sSp"><small>الأكسجين</small><b id="vSp">—</b><small>SpO₂ %</small></div>
+      <div class="stat" id="sFall"><small>التوازن</small><b id="vFall">—</b><small>جيروسكوب</small></div>
+      <div class="stat" id="sDist"><small>عائق أمامي</small><b id="vDist">—</b><small>سم (إلتراسون)</small></div>
+      <div class="stat" id="sHole"><small>الأرض / الحفر</small><b id="vHole">—</b><small>سم</small></div>
+      <div class="stat" id="sBat"><small>زر النجدة</small><b id="vSos">—</b><small>SOS</small></div>
+    </div>
+    <div class="hint">كل تنبيه (سقوط، حفرة، عائق قريب، نبض غير طبيعي) يُقال بالعربية في مكبّر الصوت، ويُحرّك فك نالو. عند السقوط أو النجدة تظهر شاشة الطوارئ مع الموقع.</div>
+  </div>
+
+  <div class="pane" id="pTeach">
+    <div class="row">
+      <div><label>النوع</label><select id="tType"><option value="person">شخص (وجه)</option><option value="money">ورقة نقدية</option><option value="med">علبة دواء</option><option value="object">شيء آخر</option><option value="bg">خلفية فارغة</option></select></div>
+      <div><label>الاسم</label><input id="tName" placeholder="مثلاً: أمي / 20 دينار / دوليبران"></div>
+    </div>
+    <label>قيمة (للنقود بالدينار) أو ملاحظة</label><input id="tVal" placeholder="20">
+    <div class="row" style="margin-top:10px"><button class="pri" id="bTeach">📸 سجّل 25 صورة</button><button id="bExp">⬇️ حفظ نسخة</button><button id="bImp">⬆️ استرجاع</button></div>
+    <div class="bar"><i id="tBar"></i></div>
+    <div class="hint">ضع الشيء في وسط الكاميرا وحرّكه قليلاً أثناء التسجيل. للأشخاص: يقف الشخص أمام الكاميرا. سجّل أيضاً «خلفية فارغة» مرة واحدة لتحسين الدقة.</div>
+    <div class="list" id="classes"></div>
+    <input type="file" id="fImp" accept=".json" hidden>
+  </div>
+
+  <div class="pane" id="pMed">
+    <div class="row"><div><label>اسم الدواء</label><input id="mName" placeholder="Doliprane 1000mg"></div><div><label>الجرعة</label><input id="mDose" placeholder="حبة واحدة"></div></div>
+    <div class="row"><div><label>الأوقات (مفصولة بفاصلة)</label><input id="mTimes" placeholder="08:00,14:00,20:00"></div><div><label>طريقة الاستعمال</label><input id="mHow" placeholder="بعد الأكل مع كأس ماء"></div></div>
+    <div class="row" style="margin-top:10px"><button class="pri" id="bMedAdd">➕ إضافة + إنشاء QR للعلبة</button><button id="bMedPrint">🖨️ طباعة الملصق</button></div>
+    <div id="qrbox" hidden></div>
+    <div class="hint">الطبيب أو الصيدلي يلصق رمز QR على علبة الدواء. حين يضع الكفيف العلبة أمام الكاميرا، يقول عين: اسم الدواء، كم مرة، متى وكيف. ويذكّره تلقائياً عند وقت كل جرعة.</div>
+    <div class="list" id="meds"></div>
+  </div>
+
+  <div class="pane" id="pMoney">
+    <div class="grid"><div class="stat"><small>المجموع المعدود</small><b id="vTot">0</b><small>دينار</small></div><div class="stat"><small>آخر ورقة</small><b id="vLast">—</b><small>&nbsp;</small></div><div class="stat"><small>الحالة</small><b id="vMs">جاهز</b><small>&nbsp;</small></div></div>
+    <div class="row" style="margin-top:10px"><button id="bMoneyAdd" class="pri">➕ أضف الورقة الحالية للمجموع</button><button id="bMoneyReset">↺ تصفير</button></div>
+    <div class="hint">علّم عين الأوراق التونسية مرة واحدة من تبويب «التعليم» (10، 20، 50 دينار، وجهاً وظهراً). بعدها يتعرف عليها ويحميك من الغش عند الدفع.</div>
+  </div>
+
+  <div class="pane" id="pHome">
+    <label>اسم المكان</label><div class="row"><input id="hName" placeholder="مثلاً: المطبخ / الباب / خزانة الدواء / الصالة"><button class="pri" id="bHomeRec" style="flex:none">📍 سجّل المكان</button></div>
+    <div class="hint">قف في المكان ووجّه الكاميرا نحو الشيء المهم (باب المطبخ، الخزانة...) ثم اضغط «سجّل» ودوّر الكاميرا قليلاً. بعدها قل: «وين المطبخ؟» أو اضغط «أرشدني» — عين يقول لك: دور يمين / يسار / امشي قدّام، والصفّارة تسرع كل ما قربت، حتى يقول: «وصلت».</div>
+    <div class="list" id="places"></div>
+    <div class="row" style="margin-top:8px"><button class="bad" id="bGuideStop">⏹️ إيقاف الإرشاد</button></div>
+  </div>
+
+  <div class="pane" id="pSet">
+    <div class="row"><div><label>نوع الصوت</label><select id="sGender"><option value="m" selected>صوت رجل</option><option value="f">صوت امرأة</option></select></div><div><label>الصوت</label><select id="sVoice"></select></div></div>
+    <div class="row"><div><label>سرعة الكلام</label><input type="range" id="sRate" min="0.6" max="1.5" step="0.05" value="1"></div><div><label>دقة التعرّف (حدّ الثقة)</label><input type="range" id="sThr" min="0.6" max="0.95" step="0.01" value="0.80"></div></div>
+    <div class="row"><div><label>الكاميرا</label><select id="sCam"></select></div><div><label>اسم المستخدم</label><input id="sUser" value="سامي"></div></div>
+    <label>رقم الطوارئ (العائلة)</label><input id="sPhone" value="+216 21 610 434">
+    <div class="row" style="margin-top:10px"><button id="bTest">🔊 تجربة الصوت</button><button id="bClear">🗑️ مسح كل التعليم</button></div>
+    <div class="hint">اربط مكبّر الصوت بلوتوث بالحاسوب (إعدادات ويندوز ← Bluetooth). صوت عين يخرج منه، وحسّاس الصوت في رأس نالو يحرّك الفك مع الكلام.</div>
+  </div>
+</section>
+</main>
+
+<div id="sos"><div>🆘 حالة طوارئ</div><div id="sosTxt" style="font-size:22px;font-weight:600"></div><button id="bSosOff">إلغاء — أنا بخير</button></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const S={mode:'auto',coco:null,net:null,samples:[],meds:[],voice:null,rate:1,thr:.8,lastSay:{},total:0,lastMoney:null,sens:{},mic:false,busy:false};
+const AR={person:'شخص',bicycle:'دراجة',car:'سيارة',motorcycle:'دراجة نارية',bus:'حافلة',truck:'شاحنة',traffic_light:'إشارة مرور','traffic light':'إشارة مرور','stop sign':'علامة قف',bench:'كرسي طويل',cat:'قطة',dog:'كلب',chair:'كرسي',couch:'أريكة',bed:'سرير','dining table':'طاولة',tv:'شاشة',laptop:'حاسوب',cell_phone:'هاتف','cell phone':'هاتف',bottle:'قارورة',cup:'كأس',book:'كتاب',clock:'ساعة',backpack:'حقيبة',handbag:'حقيبة يد',umbrella:'مظلة',door:'باب',refrigerator:'ثلاجة',sink:'حوض','potted plant':'نبتة',keyboard:'لوحة مفاتيح',mouse:'فأرة',remote:'جهاز تحكم',scissors:'مقص',knife:'سكين',spoon:'ملعقة',fork:'شوكة',bowl:'صحن',banana:'موزة',apple:'تفاحة',orange:'برتقالة','fire hydrant':'حنفية حريق','parking meter':'عداد وقوف',bird:'طائر',horse:'حصان',suitcase:'حقيبة سفر',toilet:'مرحاض',vase:'مزهرية','teddy bear':'دمية'};
+const DANGER=new Set(['car','motorcycle','bus','truck','bicycle','dog','knife','scissors']);
+const ar=c=>AR[c]||'شيء';
+
+/* ---------- log + speech ---------- */
+function log(t){const d=new Date().toLocaleTimeString('ar-TN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});$('#log').insertAdjacentHTML('afterbegin',`<div>[${d}] ${t}</div>`)}
+function pickVoice(){const vs=speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith('ar'));const sel=$('#sVoice');sel.innerHTML=vs.map((v,i)=>`<option value="${i}">${v.name} (${v.lang})</option>`).join('')||'<option>لا يوجد صوت عربي — ثبّت اللغة العربية في ويندوز</option>';
+  const male=/Hedi|Hamed|Shakir|Bassel|Taim|Fahed|Rami|Moaz|Omar|Hamdan|Jamal|Saleh|Ali\b|Naayf|Majed|Tarik|Kareem/i,fem=/Reem|Zariyah|Salma|Iman|Amany|Layla|Mouna|Noura|Sana|Laila|Aisha|Fatima|Hoda|Amal|Rana|Moza|Hala|Hoda/i;const wantM=($('#sGender')?.value||'m')==='m';
+  const rank=v=>(wantM?(male.test(v.name)?30:fem.test(v.name)?-20:0):(fem.test(v.name)?30:male.test(v.name)?-20:0))+(v.lang==='ar-TN'?10:0)+(/online|natural/i.test(v.name)?5:0)+(v.lang==='ar-SA'?2:0);
+  const best=vs.slice().sort((a,b)=>rank(b)-rank(a))[0];S.voices=vs;S.voice=best||null;if(best)sel.value=vs.indexOf(best);$('#tVoice').classList.toggle('on',!!best)}
+speechSynthesis.onvoiceschanged=pickVoice;
+function say(text,{key=text,cool=6000,urgent=false}={}){const now=Date.now();if(!urgent&&S.lastSay[key]&&now-S.lastSay[key]<cool)return;S.lastSay[key]=now;
+  $('#sub').textContent=text;log('🔊 '+text);if(urgent)speechSynthesis.cancel();else if(speechSynthesis.speaking&&speechSynthesis.pending)return;
+  if(speechSynthesis.speaking&&S.spT&&now-S.spT>15000)speechSynthesis.cancel();speechSynthesis.resume();
+  const u=new SpeechSynthesisUtterance(text);u.lang=S.voice?S.voice.lang:'ar-TN';if(S.voice)u.voice=S.voice;u.rate=S.rate;u.pitch=(($('#sGender')?.value||'m')==='m'&&!/Hedi|Hamed|Shakir|Bassel|Taim|Fahed|Rami|Moaz|Omar|Hamdan|Jamal|Saleh/i.test(S.voice?.name||''))?.75:1;u.onstart=()=>S.spT=Date.now();u.onend=()=>S.spT=0;speechSynthesis.speak(u)}
+
+/* ---------- storage ---------- */
+function b64(f){const u=new Uint8Array(f.buffer);let s='';for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
+function unb64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Float32Array(u.buffer)}
+function save(){try{localStorage.setItem('ayn.samples',JSON.stringify(S.samples.filter(s=>!s.builtin).map(s=>({...s,e:b64(s.e)}))));localStorage.setItem('ayn.meds',JSON.stringify(S.meds))}catch(e){log('⚠️ الذاكرة ممتلئة — احفظ نسخة')}}
+function load(){try{S.samples=(JSON.parse(localStorage.getItem('ayn.samples')||'[]')).map(s=>({...s,e:unb64(s.e)}));S.meds=JSON.parse(localStorage.getItem('ayn.meds')||'[]')}catch(e){}}
+
+/* ---------- camera ---------- */
+const v=$('#v'),ov=$('#ov'),ctx=ov.getContext('2d'),work=document.createElement('canvas'),wctx=work.getContext('2d',{willReadFrequently:true});
+const BADCAM=/\bIR\b|infra|virtual|obs|snap|manycam|droidcam/i;
+async function startCam(id){if(S.stream)S.stream.getTracks().forEach(t=>{t.onended=t.onmute=null;t.stop()});
+  if(!id){try{const cs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.label);const good=cs.find(c=>!BADCAM.test(c.label));if(good)id=good.deviceId}catch(e){}}
+  S.stream=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id},width:640,height:480}:{width:640,height:480}});v.srcObject=S.stream;await v.play();$('#tCam').classList.add('on');
+  const tr=S.stream.getVideoTracks()[0];S.camId=tr.getSettings().deviceId;const re=()=>{if(S.reT)return;S.reT=setTimeout(async()=>{S.reT=null;log('🔄 إعادة تشغيل الكاميرا');try{await startCam(S.camId)}catch(e){log('⚠️ '+e.message)}},600)};tr.onended=re;tr.onmute=re;
+  const cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');$('#sCam').innerHTML=cams.map(c=>`<option value="${c.deviceId}">${c.label||'كاميرا'}</option>`).join('');$('#sCam').value=S.camId}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&v.paused)v.play().catch(()=>{})});
+
+let darkN=0;
+async function darkCheck(){if(v.readyState<2){if(v.paused)v.play().catch(()=>{});return}const c=document.createElement('canvas');c.width=32;c.height=24;const g=c.getContext('2d');g.drawImage(v,0,0,32,24);const d=g.getImageData(0,0,32,24).data;let s=0;for(let i=0;i<d.length;i+=4)s+=d[i]+d[i+1]+d[i+2];const m=s/(d.length/4)/3;
+  if(m>=10){if(darkN>=2)$('#sub').textContent='✓ الكاميرا رجعت';darkN=0;return}darkN++;
+  if(darkN===2){log('🔄 الصورة سوداء — إعادة تشغيل نفس الكاميرا');try{await startCam(S.camId)}catch(e){}}
+  if(darkN===4){$('#sub').textContent='⚠️ الصورة سوداء: ثبّت غطاء الكاميرا، وسكّر أي برنامج ولا onglet آخر يستعمل الكاميرا';say('الصورة سوداء. ثبّت غطاء الكاميرا',{key:'dark',cool:20000})}
+  if(darkN===7){const cams=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='videoinput'&&!BADCAM.test(x.label));const i=cams.findIndex(c=>c.deviceId===S.camId);if(cams.length>1){const n=cams[(i+1)%cams.length];log('🔄 تجربة كاميرا أخرى: '+n.label);try{await startCam(n.deviceId)}catch(e){}}darkN=0}}
+
+/* ---------- embeddings + recognition ---------- */
+function crop(box,wide){const W=v.videoWidth,H=v.videoHeight;let x,y,w,h;if(wide){w=W*.8;h=w/2;x=(W-w)/2;y=(H-h)/2}else if(box){[x,y,w,h]=box;const p=.15;x-=w*p;y-=h*p;w*=1+2*p;h*=1+2*p}else if(!wide){const s=Math.min(W,H)*.62;x=(W-s)/2;y=(H-s)/2;w=h=s}
+  x=Math.max(0,x);y=Math.max(0,y);w=Math.min(W-x,w);h=Math.min(H-y,h);work.width=224;work.height=224;wctx.drawImage(v,x,y,w,h,0,0,224,224);return work}
+function embed(c){return tf.tidy(()=>{const t=S.net.infer(c,true);const n=t.div(t.norm());return n.dataSync().slice()})}
+function match(e,types){let best=null,bs=-1;const per={};for(const s of S.samples){if(types&&!types.includes(s.type))continue;let d=0;for(let i=0;i<e.length;i++)d+=e[i]*s.e[i];
+  const k=s.type+'|'+s.name;(per[k]=per[k]||[]).push(d)}
+  for(const k in per){const a=per[k].sort((x,y)=>y-x).slice(0,5);const m=a.reduce((p,c)=>p+c,0)/a.length;if(m>bs){bs=m;best=k}}
+  if(!best)return null;const[type,name]=best.split('|');return{type,name,score:bs}}
+function classesSummary(){const m={};S.samples.forEach(s=>{const k=s.type+'|'+s.name;m[k]=m[k]||{type:s.type,name:s.name,val:s.val,n:0};m[k].n++});return Object.values(m)}
+const TYPEAR={place:'📍 مكان',person:'👤 شخص',money:'💵 نقود',med:'💊 دواء',object:'📦 شيء',bg:'⬜ خلفية'};
+function renderClasses(){$('#classes').innerHTML=classesSummary().map(c=>`<div class="item"><div class="t">${TYPEAR[c.type]} — <b>${c.name}</b><small>${c.n} صورة ${c.val?'· '+c.val:''}${S.samples.some(s=>s.builtin&&s.name===c.name&&s.type===c.type)?' · مدرّب مسبقاً':''}</small></div><button data-del="${c.type}|${c.name}">حذف</button></div>`).join('')||'<div class="hint">لم يتم تعليم أي شيء بعد.</div>'}
+$('#classes').onclick=e=>{const k=e.target.dataset.del;if(!k)return;const[t,n]=k.split('|');S.samples=S.samples.filter(s=>!(s.type===t&&s.name===n));save();renderClasses()};
+
+async function teach(){const type=$('#tType').value,name=$('#tName').value.trim()||(type==='bg'?'خلفية':''),val=$('#tVal').value.trim();if(!name){say('اكتب الاسم أولاً',{urgent:true});return}
+  S.busy=true;say('ابدأ التسجيل، حرّك الشيء قليلاً',{urgent:true});await new Promise(r=>setTimeout(r,900));
+  for(let i=0;i<25;i++){let box=null;if(type==='person'){const d=(await S.coco.detect(v)).filter(p=>p.class==='person').sort((a,b)=>b.bbox[2]*b.bbox[3]-a.bbox[2]*a.bbox[3])[0];box=d&&d.bbox}
+    S.samples.push({type,name,val,e:embed(crop(box,type==='money'))});$('#tBar').style.width=((i+1)*4)+'%';await new Promise(r=>setTimeout(r,90))}
+  save();renderClasses();S.busy=false;$('#tBar').style.width='0';say('تم. تعلّمت '+name,{urgent:true})}
+
+async function builtinMoney(){if(!window.AYN_MONEY)return;const c=document.createElement('canvas');c.width=c.height=224;const g=c.getContext('2d');let n=0;
+  for(const it of AYN_MONEY){const im=new Image();im.src=it.src;await im.decode();
+    for(let k=0;k<14;k++){const sc=.72+Math.random()*.28,sw=im.width*sc,sh=im.height*sc,sx=Math.random()*(im.width-sw),sy=Math.random()*(im.height-sh);
+      g.save();g.fillStyle='#777';g.fillRect(0,0,224,224);g.filter=`brightness(${.7+Math.random()*.6}) contrast(${.8+Math.random()*.4}) blur(${Math.random()<.3?1:0}px)`;
+      g.translate(112,112);g.rotate((Math.random()-.5)*.25);const z=k<2?1:.85+Math.random()*.3;g.drawImage(im,sx,sy,sw,sh,-112*z,-112*z,224*z,224*z);g.restore();
+      S.samples.push({type:'money',name:it.label,val:String(it.val),e:embed(c),builtin:1});n++}
+    await new Promise(r=>setTimeout(r,0))}
+  log(`💵 تعلّم مسبق: ${n} صورة للأوراق التونسية (10، 20، 50 دينار)`)}
+
+/* ---------- medicines ---------- */
+function medSpeech(m){const next=nextDose(m);return `هذا دواء ${m.name}. الجرعة ${m.dose}، ${m.times.length} مرات في اليوم، على الساعة ${m.times.join(' و ')}. ${m.how}.`+(next?` الجرعة القادمة على الساعة ${next}.`:'')}
+function nextDose(m){const n=new Date(),cur=n.getHours()*60+n.getMinutes();const t=m.times.map(x=>x.trim()).filter(Boolean).sort();return t.find(x=>{const[h,mi]=x.split(':').map(Number);return h*60+mi>cur})||t[0]}
+function medQR(m){return ['AYN-MED',m.name,m.dose,m.times.join(','),m.how].join('|')}
+function renderMeds(){$('#meds').innerHTML=S.meds.map((m,i)=>`<div class="item"><div class="t"><b>💊 ${m.name}</b><small>${m.dose} · ${m.times.join(' / ')} · ${m.how}</small></div><button data-q="${i}">QR</button><button data-s="${i}">🔊</button><button data-x="${i}">حذف</button></div>`).join('')||'<div class="hint">لا توجد أدوية بعد.</div>'}
+function showQR(m){const q=qrcode(0,'M');q.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];q.addData(medQR(m),'Byte');q.make();const b=$('#qrbox');b.hidden=false;b.innerHTML=`<div style="color:#000;text-align:center;font-weight:700">${m.name}</div>`+q.createSvgTag({cellSize:5,margin:2})+`<div style="color:#000;text-align:center;font-size:12px">${m.times.join(' · ')} — عين AYN</div>`}
+$('#bMedAdd').onclick=()=>{const m={name:$('#mName').value.trim(),dose:$('#mDose').value.trim()||'حبة واحدة',times:$('#mTimes').value.split(/[,،]/).map(s=>s.trim()).filter(Boolean),how:$('#mHow').value.trim()||'حسب وصفة الطبيب',done:{}};if(!m.name||!m.times.length){say('اكتب اسم الدواء والأوقات',{urgent:true});return}S.meds=S.meds.filter(x=>x.name!==m.name);S.meds.push(m);save();renderMeds();showQR(m);say('تمت إضافة '+m.name,{urgent:true})};
+$('#bMedPrint').onclick=()=>{const w=open('');w.document.write('<html dir="rtl"><body style="font-family:sans-serif">'+$('#qrbox').innerHTML+'<script>print()<\/script></body></html>')};
+$('#meds').onclick=e=>{const d=e.target.dataset;if(d.q)showQR(S.meds[d.q]);if(d.s)say(medSpeech(S.meds[d.s]),{urgent:true});if(d.x){S.meds.splice(d.x,1);save();renderMeds()}};
+function medReminders(){const n=new Date(),hm=n.toTimeString().slice(0,5),day=n.toDateString();for(const m of S.meds){if(m.times.includes(hm)){m.done=m.done||{};if(m.done[day+hm])continue;m.done[day+hm]=1;save();say(`${$('#sUser').value}، حان وقت دواء ${m.name}. ${m.dose}، ${m.how}.`,{urgent:true})}}}
+
+function readQR(){work.width=v.videoWidth;work.height=v.videoHeight;wctx.drawImage(v,0,0);const im=wctx.getImageData(0,0,work.width,work.height);const r=jsQR(im.data,im.width,im.height,{inversionAttempts:'dontInvert'});if(!r)return null;
+  let txt=r.data;try{txt=decodeURIComponent(escape(r.data))}catch(e){}return{txt,loc:r.location}}
+function handleQR(q){const p=q.txt.split('|');if(p[0]==='AYN-MED'&&p.length>=5){const m={name:p[1],dose:p[2],times:p[3].split(','),how:p[4],done:{}};if(!S.meds.find(x=>x.name===m.name)){S.meds.push(m);save();renderMeds()}say(medSpeech(m),{key:'med'+m.name,cool:12000});return}
+  if(/^https?:/.test(q.txt)){say('هذا رمز يحتوي على رابط موقع',{key:'qrurl',cool:10000});return}say('مكتوب في الرمز: '+q.txt.slice(0,80),{key:'qr'+q.txt,cool:10000})}
+
+function cropRect(fx,fy,fw,fh){const W=v.videoWidth,H=v.videoHeight;work.width=224;work.height=224;wctx.drawImage(v,fx*W,fy*H,fw*W,fh*H,0,0,224,224);return work}
+async function builtinMeds(){if(!window.AYN_MEDS)return;const c=document.createElement('canvas');c.width=c.height=224;const g=c.getContext('2d');let n=0;
+  const DEMO={'Gripex':{dose:'كيس واحد في كأس ماء',times:['08:00','14:00','20:00'],how:'بعد الأكل، حسب وصفة الطبيب'},'Doliprane Tabs 1000':{dose:'حبة واحدة',times:['08:00','20:00'],how:'مع كأس ماء، حسب وصفة الطبيب'},'Panadol Extra':{dose:'حبة واحدة',times:['09:00','21:00'],how:'بعد الأكل، حسب وصفة الطبيب'}};
+  for(const it of AYN_MEDS){const im=new Image();im.src=it.src;await im.decode();
+    for(let k=0;k<16;k++){const sc=.75+Math.random()*.25,sw=im.width*sc,sh=im.height*sc,sx=Math.random()*(im.width-sw),sy=Math.random()*(im.height-sh);
+      g.save();g.fillStyle=['#777','#ddd','#444'][k%3];g.fillRect(0,0,224,224);g.filter=`brightness(${.7+Math.random()*.6}) contrast(${.8+Math.random()*.4})`;
+      g.translate(112,112);g.rotate((Math.random()-.5)*.35);const z=.7+Math.random()*.35,ar=sw/sh,dw=ar>1?224*z:224*z*ar,dh=ar>1?224*z/ar:224*z;g.drawImage(im,sx,sy,sw,sh,-dw/2,-dh/2,dw,dh);g.restore();
+      S.samples.push({type:'med',name:it.name,val:it.name,e:embed(c),builtin:1});n++}
+    if(!S.meds.find(m=>m.name===it.name)&&DEMO[it.name]){S.meds.push({name:it.name,...DEMO[it.name],done:{},demo:1})}
+    await new Promise(r=>setTimeout(r,0))}
+  save();renderMeds();log(`💊 تعلّم مسبق: ${n} صورة لـ ${AYN_MEDS.length} أدوية (وصفات تجريبية للعرض — يعدّلها الطبيب)`)}
+
+/* ---------- home places ---------- */
+S.guide=null;let actx=null;
+function beep(f,d=.09){try{actx=actx||new AudioContext();const o=actx.createOscillator(),gn=actx.createGain();o.frequency.value=f;gn.gain.value=.08;o.connect(gn).connect(actx.destination);o.start();o.stop(actx.currentTime+d)}catch(e){}}
+function renderPlaces(){const ps=[...new Set(S.samples.filter(s=>s.type==='place').map(s=>s.name))];$('#places').innerHTML=ps.map(n=>`<div class="item"><div class="t"><b>📍 ${n}</b><small>${S.samples.filter(s=>s.type==='place'&&s.name===n).length} صورة</small></div><button data-g="${n}" class="pri">🧭 أرشدني</button><button data-del="place|${n}">حذف</button></div>`).join('')||'<div class="hint">لم تسجّل أي مكان بعد.</div>'}
+$('#places').onclick=e=>{const d=e.target.dataset;if(d.g)startGuide(d.g);if(d.del){const[t2,n]=d.del.split('|');S.samples=S.samples.filter(s=>!(s.type===t2&&s.name===n));save();renderPlaces()}};
+$('#bHomeRec').onclick=async()=>{const name=$('#hName').value.trim();if(!name){say('اكتب اسم المكان',{urgent:true});return}S.busy=true;say('سجّل '+name+'، دوّر الكاميرا شوية',{urgent:true});await new Promise(r=>setTimeout(r,900));
+  for(let i=0;i<30;i++){S.samples.push({type:'place',name,val:'',e:embed(cropRect(.05,.05,.9,.9))});if(i%10===0)S.samples.push({type:'place',name,val:'',e:embed(cropRect(.2,.15,.6,.7))});await new Promise(r=>setTimeout(r,110))}
+  save();renderPlaces();S.busy=false;say('تم حفظ المكان: '+name,{urgent:true})};
+function placeScore(e,name){const a=S.samples.filter(s=>s.type==='place'&&s.name===name).map(s=>{let d=0;for(let i=0;i<e.length;i++)d+=e[i]*s.e[i];return d}).sort((x,y)=>y-x).slice(0,5);return a.length?a.reduce((p,c)=>p+c,0)/a.length:0}
+function startGuide(name){if(!S.samples.some(s=>s.type==='place'&&s.name===name)){say('ما عنديش مكان اسمو '+name,{urgent:true});return}S.guide={name,t:0,ok:0};setMode('home');say('باش نرشدك لـ '+name+'. دور بشوية حتى نقلّك',{urgent:true})}
+$('#bGuideStop').onclick=()=>{S.guide=null;say('وقفت الإرشاد',{urgent:true})};
+function guideStep(){const G=S.guide;if(!G)return;const c=placeScore(embed(cropRect(.05,.05,.9,.9)),G.name),l=placeScore(embed(cropRect(0,.1,.5,.8)),G.name),r=placeScore(embed(cropRect(.5,.1,.5,.8)),G.name);
+  $('#hFps').textContent=`🧭 ${G.name}: ${Math.round(c*100)}%`;beep(300+Math.max(0,c-.4)*1800);
+  if(c>=S.thr){G.ok++;if(G.ok>=2){say(`وصلت. ${G.name} قدّامك`,{urgent:true});beep(1200,.3);S.guide=null}return}G.ok=0;
+  if(Math.abs(l-r)>.015)say(l>r?'دور شوية على اليسار':'دور شوية على اليمين',{key:'gdir',cool:2500});else if(c>S.thr-.12)say('قريب، امشي شوية لقدّام',{key:'gfw',cool:3000});else say('دور ببطء حتى نلقى المكان',{key:'gsc',cool:5000})}
+
+/* ---------- money ---------- */
+$('#bMoneyAdd').onclick=()=>{if(!S.lastMoney){say('لا أرى ورقة نقدية',{urgent:true});return}const val=parseFloat(S.lastMoney.val)||parseFloat(S.lastMoney.name)||0;S.total+=val;$('#vTot').textContent=S.total;say(`أضفت ${S.lastMoney.name}. المجموع ${S.total} دينار`,{urgent:true})};
+$('#bMoneyReset').onclick=()=>{S.total=0;$('#vTot').textContent=0;say('تم التصفير',{urgent:true})};
+
+/* ---------- scene logic ---------- */
+function where(b){const cx=(b[0]+b[2]/2)/v.videoWidth;return cx<.36?'على يسارك':cx>.64?'على يمينك':'أمامك'}
+function near(b){const r=b[3]/v.videoHeight;return r>.75?'قريب جداً':r>.45?'قريب':'بعيد قليلاً'}
+function describe(dets){if(!dets.length){say('لا أرى شيئاً واضحاً أمامك',{urgent:true});return}const c={};dets.forEach(d=>c[ar(d.class)]=(c[ar(d.class)]||0)+1);
+  say('أرى '+Object.entries(c).map(([k,n])=>n>1?`${n} ${k}`:k).join('، و'),{urgent:true})}
+function draw(dets,rec){ov.width=v.videoWidth;ov.height=v.videoHeight;ctx.lineWidth=3;ctx.font='bold 18px Segoe UI';
+  for(const d of dets){const[x,y,w,h]=d.bbox;ctx.strokeStyle=DANGER.has(d.class)?'#ff4d5e':'#2fd3b5';ctx.strokeRect(x,y,w,h);const t=(d.label||ar(d.class))+' '+Math.round(d.score*100)+'%';ctx.fillStyle='#000a';ctx.fillRect(x,y-24,ctx.measureText(t).width+12,24);ctx.fillStyle='#fff';ctx.fillText(t,x+6,y-6)}
+  if(['money','med','auto','read'].includes(S.mode)){ctx.setLineDash([10,8]);ctx.strokeStyle=rec?'#3ddc84':'#ffffff88';if(S.mode==='money'){const w=ov.width*.8,h=w/2;ctx.strokeRect((ov.width-w)/2,(ov.height-h)/2,w,h)}else{const s=Math.min(ov.width,ov.height)*.62;ctx.strokeRect((ov.width-s)/2,(ov.height-s)/2,s,s)}ctx.setLineDash([])}}
+
+let lastT=performance.now(),frame=0;
+async function loop(){requestAnimationFrame(loop);if(S.busy||!S.coco||v.readyState<2)return;frame++;if(frame%6)return;
+  const t0=performance.now();if(S.guide){guideStep();return}const dets=await S.coco.detect(v,12,.5);let recItem=null;
+  const persons=dets.filter(d=>d.class==='person');
+  // people
+  if(['auto','people'].includes(S.mode)&&persons.length&&S.samples.some(s=>s.type==='person')){for(const p of persons.slice(0,2)){const m=match(embed(crop(p.bbox)),['person','bg']);if(m&&m.type==='person'&&m.score>=S.thr){p.label=m.name;say(`${m.name} ${where(p.bbox)}`,{key:'p'+m.name,cool:15000})}}}
+  // obstacles
+  if(['auto','walk'].includes(S.mode)){for(const d of dets){if(d.label)continue;const dang=DANGER.has(d.class);const n=near(d.bbox);if(dang)say(`انتبه! ${ar(d.class)} ${where(d.bbox)}، ${n}`,{key:'d'+d.class,cool:5000,urgent:n!=='بعيد قليلاً'});
+      else if(n==='قريب جداً'||S.mode==='walk')say(`${ar(d.class)} ${where(d.bbox)}، ${n}`,{key:'o'+d.class,cool:S.mode==='walk'?7000:12000})}}
+  // QR medicine
+  if(['auto','med'].includes(S.mode)){const q=readQR();if(q)handleQR(q)}
+  // items (money / med box / object)
+  if(['auto','money','med'].includes(S.mode)&&S.samples.some(s=>['money','med','object'].includes(s.type))){const types=S.mode==='money'?['money','bg']:S.mode==='med'?['med','bg']:['money','med','object','bg'];
+    let m=match(embed(crop()),types);if(types.includes('money')){const m2=match(embed(crop(null,true)),types);if(m2&&(!m||m2.score>m.score))m=m2}if(m&&m.type!=='bg'&&m.score>=S.thr){recItem=m;const sm=S.samples.find(s=>s.type===m.type&&s.name===m.name);
+      if(m.type==='money'){S.lastMoney={name:m.name,val:sm.val};$('#vLast').textContent=m.name;$('#vMs').textContent=Math.round(m.score*100)+'%';say(`هذه ورقة ${m.name}`,{key:'m'+m.name,cool:8000})}
+      else if(m.type==='med'){const md=S.meds.find(x=>x.name===m.name||x.name===sm.val);say(md?medSpeech(md):`هذا دواء ${m.name}`,{key:'med'+m.name,cool:12000})}
+      else say(`هذا ${m.name}`,{key:'ob'+m.name,cool:10000})}}
+  draw(dets,recItem);S.lastDets=dets;const dt=performance.now()-t0;$('#hFps').textContent=`تحليل: ${Math.round(dt)} ms`}
+
+/* ---------- sensors (Web Serial) ---------- */
+function onSens(j){S.sens=j;const set=(id,val,bad)=>{$('#v'+id).textContent=val;$('#s'+id).classList.toggle('alert',!!bad)};
+  if(j.hr!=null)set('Hr',j.hr||'—',j.hr&&(j.hr<45||j.hr>130));if(j.spo2!=null)set('Sp',j.spo2||'—',j.spo2&&j.spo2<92);
+  set('Fall',j.fall?'سقوط!':'مستقر',j.fall);if(j.dist!=null)set('Dist',j.dist,j.dist>0&&j.dist<60);if(j.ground!=null)set('Hole',j.hole?'حفرة!':j.step?'درج':j.ground,j.hole||j.step);$('#vSos').textContent=j.sos?'مضغوط':'—';
+  if(j.fall)emergency('سقوط مفاجئ');if(j.sos)emergency('ضغط زر النجدة');
+  if(j.hole)say('انتبه، حفرة أو درج نازل أمامك',{key:'hole',cool:4000,urgent:true});if(j.step)say('انتبه، درج أو عتبة أمامك',{key:'step',cool:5000});
+  if(j.dist>0&&j.dist<60)say(`عائق أمامك على بعد ${j.dist} سنتيمتر`,{key:'us',cool:4000});
+  if(j.hr&&(j.hr>130||j.hr<45))say(`تنبيه: نبض القلب ${j.hr}`,{key:'hr',cool:20000});if(j.spo2&&j.spo2<92)say(`تنبيه: نسبة الأكسجين ${j.spo2} بالمئة`,{key:'sp',cool:20000})}
+$('#bSer').onclick=async()=>{if(!('serial'in navigator)){say('افتح الصفحة في متصفح إيدج أو كروم',{urgent:true});return}try{const port=await navigator.serial.requestPort();await port.open({baudRate:115200});$('#tSer').classList.add('on');say('تم ربط الحساسات',{urgent:true});
+  const rd=port.readable.pipeThrough(new TextDecoderStream()).getReader();let buf='';for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(l.startsWith('{'))try{onSens(JSON.parse(l))}catch(e){}}}}catch(e){log('⚠️ '+e.message)}};
+let simT=null;$('#bSim').onclick=()=>{if(simT){clearInterval(simT);simT=null;$('#bSim').textContent='▶️ بيانات تجريبية';return}$('#bSim').textContent='⏹️ إيقاف التجربة';let k=0;
+  simT=setInterval(()=>{k++;onSens({hr:72+Math.round(Math.sin(k/5)*4),spo2:98,dist:k%40===20?45:180,ground:k%55===30?150:118,hole:k%55===30?1:0,step:0,fall:0,sos:0})},500);log('بيانات تجريبية (محاكاة) — ليست من الحساسات')};
+
+/* ---------- emergency ---------- */
+function emergency(why){if($('#sos').classList.contains('on'))return;$('#sos').classList.add('on');say(`حالة طوارئ: ${why}. أتصل بالعائلة الآن.`,{urgent:true});
+  const fin=loc=>{$('#sosTxt').innerHTML=`${why} — ${$('#sUser').value}<br>العائلة: ${$('#sPhone').value}<br>${loc}<br>نبض: ${S.sens.hr||'—'} · أكسجين: ${S.sens.spo2||'—'}%`};fin('جاري تحديد الموقع…');
+  navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>fin(`الموقع: ${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`),()=>fin('الموقع: قصر العلوم بالمنستير (تقريبي)'),{timeout:6000}):fin('')}
+$('#bSOS').onclick=()=>emergency('ضغط زر النجدة');$('#bSosOff').onclick=()=>{$('#sos').classList.remove('on');say('تم الإلغاء. الحمد لله على السلامة',{urgent:true})};
+
+/* ---------- voice commands ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+function setMode(m){S.mode=m;$$('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));$('#hMode').textContent='الوضع: '+$(`#modes [data-m="${m}"]`).textContent.replace(/^\S+\s/,'');
+  const msg={auto:'الوضع التلقائي',walk:'وضع الطريق، سأنبهك للعوائق',people:'وضع التعرف على الأشخاص',money:'وضع النقود، ضع الورقة أمام الكاميرا',med:'وضع الأدوية، ضع العلبة أمام الكاميرا',read:'وضع وصف المشهد',home:'وضع أماكن الدار. قل وين المطبخ مثلاً'}[m];say(msg,{urgent:true});if(m==='read'&&S.lastDets)describe(S.lastDets)}
+function command(t){log('🎙️ '+t);{const m=t.match(/(?:وين|أين|اين|خوذني|خذني|وصّلني|وصلني)\s+(?:ل|إلى|الى)?\s*(.+)/);if(m){const q=m[1].trim().replace(/[؟?]/g,'');const ps=[...new Set(S.samples.filter(s=>s.type==='place').map(s=>s.name))];const f=ps.find(n=>q.includes(n)||n.includes(q)||q.replace(/^ال/,'').includes(n.replace(/^ال/,'')));if(f)return startGuide(f)}}if(/قدام|قدّام|أمامي|امامي|شنوة|شنو|ماذا/.test(t))return describe(S.lastDets||[]);if(/فلوس|دينار|نقود|مال/.test(t))return setMode('money');if(/دوا|دواء|علاج/.test(t))return setMode('med');
+  if(/شكون|من هذا|شخص/.test(t))return setMode('people');if(/طريق|نمشي|امشي/.test(t))return setMode('walk');if(/وقت|ساعة|الساعة|تاريخ/.test(t))return tellTime();if(/نجدة|عاوني|ساعدني|النجدة/.test(t))return emergency('طلب نجدة بالصوت');
+  if(/نبض|قلب|صحة/.test(t))return say(`نبض القلب ${S.sens.hr||'غير متوفر'}، الأكسجين ${S.sens.spo2||'غير متوفر'}`,{urgent:true});if(/مجموع|قداش/.test(t))return say(`المجموع ${S.total} دينار`,{urgent:true})}
+$('#bMic').onclick=()=>{if(!SR){say('الأوامر الصوتية غير متوفرة في هذا المتصفح',{urgent:true});return}if(S.mic){S.mic=false;rec.stop();$('#bMic').textContent='🎙️ تشغيل الأوامر الصوتية';$('#tMic').classList.remove('on');return}
+  rec=new SR();rec.lang='ar-TN';rec.continuous=true;rec.interimResults=false;rec.onresult=e=>command(e.results[e.results.length-1][0].transcript);rec.onend=()=>{if(S.mic)try{rec.start()}catch(e){}};rec.start();S.mic=true;$('#bMic').textContent='⏹️ إيقاف الأوامر الصوتية';$('#tMic').classList.add('on');say('أنا أسمعك. قل مثلاً: شنوّة قدّامي',{urgent:true})};
+function tellTime(){const n=new Date();say(`الساعة الآن ${n.toLocaleTimeString('ar-TN',{hour:'numeric',minute:'2-digit'})}، ${n.toLocaleDateString('ar-TN',{weekday:'long',day:'numeric',month:'long'})}`,{urgent:true})}
+
+/* ---------- UI wiring ---------- */
+$('#modes').onclick=e=>{const m=e.target.closest('button')?.dataset.m;if(m)setMode(m)};
+$$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$$('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p))});
+$('#bDesc').onclick=()=>describe(S.lastDets||[]);$('#bTime').onclick=tellTime;$('#bTeach').onclick=teach;
+$('#bTest').onclick=()=>say(`مرحباً ${$('#sUser').value}، أنا عين، مساعدك الذكي. أنا هنا في قصر العلوم بالمنستير.`,{urgent:true});
+$('#sVoice').onchange=e=>S.voice=S.voices[e.target.value];$('#sGender').onchange=()=>{pickVoice();say('هذا هو الصوت الجديد',{urgent:true})};$('#sRate').oninput=e=>S.rate=+e.target.value;$('#sThr').oninput=e=>S.thr=+e.target.value;$('#sCam').onchange=e=>startCam(e.target.value);
+$('#bClear').onclick=()=>{if(confirm('مسح كل ما تعلّمه عين؟')){S.samples=[];save();renderClasses()}};
+$('#bExp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([localStorage.getItem('ayn.samples')||'[]'],{type:'application/json'}));a.download='ayn-memory.json';a.click()};
+$('#bImp').onclick=()=>$('#fImp').click();$('#fImp').onchange=async e=>{const t=await e.target.files[0].text();localStorage.setItem('ayn.samples',t);load();renderClasses();say('تم الاسترجاع',{urgent:true})};
+setInterval(medReminders,20000);
+
+(async()=>{load();renderClasses();renderMeds();pickVoice();const bar=$('#ldbar');
+  try{bar.style.width='15%';await startCam();bar.style.width='35%';$('#ldtxt').textContent='تحميل نموذج كشف الأشياء…';S.coco=await cocoSsd.load({base:'lite_mobilenet_v2'});bar.style.width='70%';
+    $('#ldtxt').textContent='تحميل نموذج التعرّف…';S.net=await mobilenet.load({version:2,alpha:1});bar.style.width='100%';$('#tAI').classList.add('on');$('#ldtxt').textContent='تعليم الأوراق النقدية التونسية…';await builtinMoney();$('#ldtxt').textContent='تعليم الأدوية…';await builtinMeds();renderClasses();renderPlaces();$('#ldbar').parentElement.remove();$('#ldtxt').innerHTML='<div style="font-size:15px;color:#8fb0bb;margin-bottom:14px">النماذج جاهزة ✓ الكاميرا ✓ الأدوية والنقود متعلّمة ✓</div><button id="bStart" class="pri" style="font-size:26px;padding:18px 46px;border-radius:18px">▶ ابدأ عين</button>';
+    $('#bStart').onclick=()=>{try{speechSynthesis.cancel();speechSynthesis.resume();actx=actx||new AudioContext();actx.resume()}catch(e){}$('#loading').remove();say(`مرحباً، أنا عين، مساعدك الذكي. أنا جاهز.`,{urgent:true});loop();setInterval(darkCheck,2000)}}catch(e){$('#ldtxt').innerHTML='⚠️ '+e.message+'<br><small>اسمح باستعمال الكاميرا وتأكد من الإنترنت</small>'}})();
+</script>
+</body>
+</html>
