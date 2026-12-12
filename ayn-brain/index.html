@@ -84,6 +84,7 @@ input,select{width:100%;font:inherit;padding:9px 11px;border-radius:10px;border:
     <button data-m="read">📷 وصف المشهد</button>
     <button data-m="home">🏠 أماكن الدار</button>
     <button data-m="hand">✋ الإشارات</button>
+    <button data-m="color">🎨 الألوان</button>
   </div>
   <div class="row" style="margin-top:10px">
     <button class="pri" id="bMic">🎙️ تشغيل الأوامر الصوتية</button>
@@ -143,6 +144,7 @@ input,select{width:100%;font:inherit;padding:9px 11px;border-radius:10px;border:
   <div class="pane" id="pMoney">
     <div class="grid"><div class="stat"><small>المجموع المعدود</small><b id="vTot">0</b><small>دينار</small></div><div class="stat"><small>آخر ورقة</small><b id="vLast">—</b><small>&nbsp;</small></div><div class="stat"><small>الحالة</small><b id="vMs">جاهز</b><small>&nbsp;</small></div></div>
     <div class="row" style="margin-top:10px"><button id="bMoneyAdd" class="pri">➕ أضف الورقة الحالية للمجموع</button><button id="bMoneyReset">↺ تصفير</button></div>
+    <div class="row" style="margin-top:10px"><button data-tm="10">📸 علّم 10 د</button><button data-tm="20">📸 علّم 20 د</button><button data-tm="50">📸 علّم 50 د</button></div><div class="hint">حطّ ورقتك الحقيقية في الإطار واضغط: 3 ثواني وتتعلّمها بالضوء متاع البلاصة، وتولّي أدقّ برشا.</div>
     <div class="hint">علّم عين الأوراق التونسية مرة واحدة من تبويب «التعليم» (10، 20، 50 دينار، وجهاً وظهراً). بعدها يتعرف عليها ويحميك من الغش عند الدفع.</div>
   </div>
 
@@ -281,21 +283,21 @@ function guideStep(){const G=S.guide;if(!G)return;const c=placeScore(embed(cropR
   if(Math.abs(l-r)>.015)say(l>r?'دور شوية على اليسار':'دور شوية على اليمين',{key:'gdir',cool:2500});else if(c>S.thr-.12)say('قريب، امشي شوية لقدّام',{key:'gfw',cool:3000});else say('دور ببطء حتى نلقى المكان',{key:'gsc',cool:5000})}
 
 /* ---------- money ---------- */
-$('#bMoneyAdd').onclick=()=>{if(!S.lastMoney){say('لا أرى ورقة نقدية',{urgent:true});return}const val=parseFloat(S.lastMoney.val)||parseFloat(S.lastMoney.name)||0;S.total+=val;$('#vTot').textContent=S.total;say(`أضفت ${S.lastMoney.name}. المجموع ${S.total} دينار`,{urgent:true})};
+$('#bMoneyAdd').onclick=()=>{if(!S.lastMoney){say('لا أرى ورقة نقدية. ضعها داخل الإطار',{urgent:true});return}const val=parseFloat(S.lastMoney.val)||parseFloat(S.lastMoney.name)||0;S.total+=val;$('#vTot').textContent=S.total;say(`أضفت ${S.lastMoney.name}. المجموع ${S.total} دينار`,{urgent:true})};
 $('#bMoneyReset').onclick=()=>{S.total=0;$('#vTot').textContent=0;say('تم التصفير',{urgent:true})};
 
 /* ---------- scene logic ---------- */
 function where(b){const cx=(b[0]+b[2]/2)/v.videoWidth;return cx<.36?'على يسارك':cx>.64?'على يمينك':'أمامك'}
 function near(b){const r=b[3]/v.videoHeight;return r>.75?'قريب جداً':r>.45?'قريب':'بعيد قليلاً'}
-function describe(dets){if(!dets.length){say('لا أرى شيئاً واضحاً أمامك',{urgent:true});return}const c={};dets.forEach(d=>c[ar(d.class)]=(c[ar(d.class)]||0)+1);
-  say('أرى '+Object.entries(c).map(([k,n])=>n>1?`${n} ${k}`:k).join('، و'),{urgent:true})}
+function describe(dets){if(!dets.length){say('لا أرى شيئاً واضحاً أمامك الآن',{urgent:true});return}const g={};for(const d of dets){const k=d.label||ar(d.class);const e=g[k]=g[k]||{n:0,b:d.bbox};e.n++;if(d.bbox[2]*d.bbox[3]>e.b[2]*e.b[3])e.b=d.bbox}
+  const parts=Object.entries(g).slice(0,4).map(([k,e])=>`${e.n>1?e.n+' ':''}${k} ${where(e.b)}، ${near(e.b)}`);say('أمامك: '+parts.join('. و')+'.',{urgent:true})}
 function draw(dets,rec){ov.width=v.videoWidth;ov.height=v.videoHeight;ctx.lineWidth=3;ctx.font='bold 18px Segoe UI';
   for(const d of dets){const[x,y,w,h]=d.bbox;ctx.strokeStyle=DANGER.has(d.class)?'#ff4d5e':'#2fd3b5';ctx.strokeRect(x,y,w,h);const t=(d.label||ar(d.class))+' '+Math.round(d.score*100)+'%';ctx.fillStyle='#000a';ctx.fillRect(x,y-24,ctx.measureText(t).width+12,24);ctx.fillStyle='#fff';ctx.fillText(t,x+6,y-6)}
-  if(['money','med','auto','read'].includes(S.mode)){ctx.setLineDash([10,8]);ctx.strokeStyle=rec?'#3ddc84':'#ffffff88';if(S.mode==='money'){const w=ov.width*.8,h=w/2;ctx.strokeRect((ov.width-w)/2,(ov.height-h)/2,w,h)}else{const s=Math.min(ov.width,ov.height)*.62;ctx.strokeRect((ov.width-s)/2,(ov.height-s)/2,s,s)}ctx.setLineDash([])}}
+  if(['money','med','auto','read','color'].includes(S.mode)){ctx.setLineDash([10,8]);ctx.strokeStyle=rec?'#3ddc84':'#ffffff88';if(S.mode==='money'){const w=ov.width*.8,h=w/2;ctx.strokeRect((ov.width-w)/2,(ov.height-h)/2,w,h)}else{const s=Math.min(ov.width,ov.height)*.62;ctx.strokeRect((ov.width-s)/2,(ov.height-s)/2,s,s)}ctx.setLineDash([])}}
 
 let lastT=performance.now(),frame=0;
 async function loop(){requestAnimationFrame(loop);if(S.busy||!S.coco||v.readyState<2)return;frame++;if(frame%6)return;
-  const t0=performance.now();if(S.guide){guideStep();return}const dets=await S.coco.detect(v,12,.5);let recItem=null;
+  const t0=performance.now();if(S.guide){guideStep();return}if(S.mode==='color'&&Date.now()-(S.colT||0)>2500){S.colT=Date.now();sayColor()}const dets=await S.coco.detect(v,12,.5);let recItem=null;
   const persons=dets.filter(d=>d.class==='person');
   // people
   if(['auto','people'].includes(S.mode)&&persons.length&&S.samples.some(s=>s.type==='person')){for(const p of persons.slice(0,2)){const m=match(embed(crop(p.bbox)),['person','bg']);if(m&&m.type==='person'&&m.score>=S.thr){p.label=m.name;say(`${m.name} ${where(p.bbox)}`,{key:'p'+m.name,cool:15000})}}}
@@ -304,10 +306,11 @@ async function loop(){requestAnimationFrame(loop);if(S.busy||!S.coco||v.readySta
       else if(n==='قريب جداً'||S.mode==='walk')say(`${ar(d.class)} ${where(d.bbox)}، ${n}`,{key:'o'+d.class,cool:S.mode==='walk'?7000:12000})}}
   // QR medicine
   if(['auto','med'].includes(S.mode)){const q=readQR();if(q)handleQR(q)}
+  if(S.mode==='money'){const mr=moneyStep();if(mr)recItem=mr}
   // items (money / med box / object)
-  if(['auto','money','med'].includes(S.mode)&&S.samples.some(s=>['money','med','object'].includes(s.type))){const types=S.mode==='money'?['money','bg']:S.mode==='med'?['med','bg']:['money','med','object','bg'];
+  if(['auto','med'].includes(S.mode)&&S.samples.some(s=>['money','med','object'].includes(s.type))){const types=S.mode==='money'?['money','bg']:S.mode==='med'?['med','bg']:['money','med','object','bg'];
     let m=match(embed(crop()),types);if(types.includes('money')){const m2=match(embed(crop(null,true)),types);if(m2&&(!m||m2.score>m.score))m=m2}if(m&&m.type!=='bg'&&m.score>=S.thr){recItem=m;const sm=S.samples.find(s=>s.type===m.type&&s.name===m.name);
-      if(m.type==='money'){S.lastMoney={name:m.name,val:sm.val};$('#vLast').textContent=m.name;$('#vMs').textContent=Math.round(m.score*100)+'%';say(`هذه ورقة ${m.name}`,{key:'m'+m.name,cool:8000})}
+      if(m.type==='money'){S.lastMoney={name:m.name,val:sm.val};$('#vLast').textContent=m.name;$('#vMs').textContent=Math.round(m.score*100)+'%';say(`هذه ورقة ${moneyWords(sm.val||m.name)}`,{key:'m'+m.name,cool:8000})}
       else if(m.type==='med'){const md=S.meds.find(x=>x.name===m.name||x.name===sm.val);say(md?medSpeech(md):`هذا دواء ${m.name}`,{key:'med'+m.name,cool:12000})}
       else say(`هذا ${m.name}`,{key:'ob'+m.name,cool:10000})}}
   draw(dets,recItem);S.lastDets=dets;const dt=performance.now()-t0;$('#hFps').textContent=`تحليل: ${Math.round(dt)} ms`}
@@ -376,6 +379,34 @@ function handStep(){if(!S.hands||v.readyState<2||!['hand','auto'].includes(S.mod
   try{const W=ov.width||v.videoWidth,Hh=ov.height||v.videoHeight;ctx.fillStyle='#ffd34d';for(const p of l){ctx.beginPath();ctx.arc(p.x*W,p.y*Hh,4,0,7);ctx.fill()}const x=Math.min(...l.map(p=>p.x))*W,y=Math.min(...l.map(p=>p.y))*Hh;ctx.font='bold 26px Segoe UI';ctx.fillStyle='#000b';ctx.fillRect(x,y-40,150,36);ctx.fillStyle='#ffd34d';ctx.fillText('✋ '+n+(HAND_SAY[n]?' · '+HAND_SAY[n]:''),x+6,y-14)}catch(e){}
   if(n===H.n)H.same++;else{H.n=n;H.same=1}
   const need=S.mode==='hand'?7:10;if(H.same===need&&HAND_SAY[n]&&(n!==H.last||now-H.lastT>6000)){H.last=n;H.lastT=now;say('يقول: '+HAND_SAY[n],{urgent:true});log('✋ '+n+' أصابع → '+HAND_SAY[n]);if(n===4)scrSend({a:'sos'})}}
+
+/* ---------- colours ---------- */
+function colorOf(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),v=mx/255,s=mx?(mx-mn)/mx:0;if(v<.2)return'أسود';if(s<.16)return v>.8?'أبيض':v>.42?'رمادي':'أسود';let h;const d=mx-mn;if(mx===r)h=60*(((g-b)/d+6)%6);else if(mx===g)h=60*((b-r)/d+2);else h=60*((r-g)/d+4);
+  if(h<14||h>=345)return(s<.45&&v>.7)?'وردي':(v<.45?'بني':'أحمر');if(h<40)return v<.6?'بني':'برتقالي';if(h<70)return v<.5?'زيتوني':'أصفر';if(h<165)return'أخضر';if(h<200)return'سماوي';if(h<255)return v<.35?'أزرق غامق':'أزرق';if(h<290)return'بنفسجي';return v<.45?'بنفسجي':'وردي'}
+function readColor(){const W=v.videoWidth,Hh=v.videoHeight;if(!W)return[];const sz=Math.min(W,Hh)*.4;const c=document.createElement('canvas');c.width=c.height=48;const g=c.getContext('2d');g.drawImage(v,(W-sz)/2,(Hh-sz)/2,sz,sz,0,0,48,48);const d=g.getImageData(0,0,48,48).data;const cnt={};let n=0;for(let i=0;i<d.length;i+=4){const k=colorOf(d[i],d[i+1],d[i+2]);cnt[k]=(cnt[k]||0)+1;n++}return Object.entries(cnt).map(([k,c])=>({k,p:c/n})).sort((a,b)=>b.p-a.p)}
+function sayColor(urgent){const r=readColor();if(!r.length)return;const a=r[0],b=r[1];const two=b&&b.p>.25;let t=`اللون ${a.k}`+(two?`، مع شوية ${b.k}`:'');say(t,{key:'col'+a.k+(two?b.k:''),cool:urgent?0:6000,urgent:!!urgent})}
+
+/* ---------- money: embeddings + colour signature + voting ---------- */
+const MW={5:'خمسة دنانير',10:'عشرة دنانير',20:'عشرون ديناراً',50:'خمسون ديناراً'};
+function moneyWords(x){const n=parseFloat(x);return MW[n]||(isNaN(n)?x:n+' دينار')}
+function hueHist(c){const g=c.getContext('2d',{willReadFrequently:true});const d=g.getImageData(0,0,c.width,c.height).data;const h=new Float32Array(13);let tot=0;for(let i=0;i<d.length;i+=16){const r=d[i]/255,gg=d[i+1]/255,b=d[i+2]/255,mx=Math.max(r,gg,b),mn=Math.min(r,gg,b),sat=mx?(mx-mn)/mx:0;let bin=12;if(sat>.18&&mx>.15){const dl=mx-mn;let hu;if(mx===r)hu=((gg-b)/dl+6)%6;else if(mx===gg)hu=(b-r)/dl+2;else hu=(r-gg)/dl+4;bin=Math.floor(hu*2)%12}h[bin]++;tot++}for(let k=0;k<13;k++)h[k]/=tot||1;return Array.from(h)}
+function histSim(a,b){let s=0;for(let k=0;k<13;k++)s+=Math.min(a[k],b[k]);return s}
+async function moneyHistInit(){S.mhist={};try{Object.assign(S.mhist,JSON.parse(localStorage.getItem('ayn.mhist')||'{}'))}catch(e){}if(!window.AYN_MONEY)return;const c=document.createElement('canvas');c.width=c.height=112;const g=c.getContext('2d',{willReadFrequently:true});const acc={};
+  for(const it of AYN_MONEY){const im=new Image();im.src=it.src;await im.decode();g.drawImage(im,0,0,112,112);const h=hueHist(c);const a=acc[it.label]=acc[it.label]||{h:new Array(13).fill(0),n:0};h.forEach((x,k)=>a.h[k]+=x);a.n++}
+  for(const k in acc)if(!S.mhist[k])S.mhist[k]=acc[k].h.map(x=>x/acc[k].n)}
+function moneyStep(){if(!S.samples.some(s=>s.type==='money'))return null;const cw=crop(null,true);const hw=hueHist(cw);const ew=embed(cw);const ec=embed(crop());
+  const per={};for(const s of S.samples){if(s.type!=='money'&&s.type!=='bg')continue;let a=0,b=0;for(let i=0;i<ew.length;i++){a+=ew[i]*s.e[i];b+=ec[i]*s.e[i]}const k=s.type==='bg'?'bg':s.name;(per[k]=per[k]||[]).push(Math.max(a,b))}
+  const sc=[];for(const k in per){const a=per[k].sort((x,y)=>y-x).slice(0,5);const cos=a.reduce((p,c)=>p+c,0)/a.length;const H=S.mhist&&S.mhist[k];sc.push({k,cos,comb:(k!=='bg'&&H)?cos*.75+histSim(hw,H)*.25:cos})}
+  sc.sort((a,b)=>b.comb-a.comb);const best=sc[0],sec=sc[1];let pick=null;
+  if(best&&best.k!=='bg'&&best.cos>=Math.min(S.thr,.62)&&(!sec||best.comb-sec.comb>=.025))pick=best.k;
+  S.mvote=(S.mvote||[]).concat([pick]).slice(-4);const cnt=pick?S.mvote.filter(x=>x===pick).length:0;if($('#vMs'))$('#vMs').textContent=best?Math.round(best.cos*100)+'%':'—';
+  if(pick&&cnt>=3){const sm=S.samples.find(s=>s.type==='money'&&s.name===pick);S.lastMoney={name:pick,val:sm.val};$('#vLast').textContent=pick;say(`هذه ورقة ${moneyWords(sm.val||pick)}`,{key:'m'+pick,cool:7000});return{type:'money',name:pick,score:best.cos}}
+  return null}
+async function teachMoney(val){if(!S.net)return;const label=val+' دينار';S.busy=true;say(`ضع ورقة ${moneyWords(val)} داخل الإطار، وحرّكها قليلاً`,{urgent:true});await new Promise(r=>setTimeout(r,1800));const acc=new Array(13).fill(0);
+  for(let i=0;i<22;i++){const c=crop(null,true);hueHist(c).forEach((x,k)=>acc[k]+=x);S.samples.push({type:'money',name:label,val:String(val),e:embed(c)});if(i%2)S.samples.push({type:'money',name:label,val:String(val),e:embed(crop())});await new Promise(r=>setTimeout(r,110))}
+  S.mhist[label]=acc.map(x=>x/22);try{localStorage.setItem('ayn.mhist',JSON.stringify(S.mhist))}catch(e){}save();renderClasses();S.busy=false;S.mvote=[];say(`تمّ. تعلّمت ورقتك الحقيقية: ${moneyWords(val)}`,{urgent:true})}
+$$('[data-tm]').forEach(b=>b.onclick=()=>teachMoney(b.dataset.tm));
+async function autoBg(){await new Promise(r=>setTimeout(r,2500));if(!S.net||S.samples.some(s=>s.type==='bg'&&!s.builtin))return;for(let i=0;i<6;i++){S.samples.push({type:'bg',name:'خلفية',e:embed(crop(null,true)),builtin:1});S.samples.push({type:'bg',name:'خلفية',e:embed(crop()),builtin:1});await new Promise(r=>setTimeout(r,250))}log('⬜ تعلّمت الخلفية تلقائياً (باش ما يغلطش في النقود)')}
 /* ---------- emergency ---------- */
 function emergency(why){if($('#sos').classList.contains('on'))return;$('#sos').classList.add('on');scrSend({a:/سقوط/.test(why)?'fall':'sos'});say(`حالة طوارئ: ${why}. أتصل بالعائلة الآن.`,{urgent:true});
   const fin=loc=>{$('#sosTxt').innerHTML=`${why} — ${$('#sUser').value}<br>العائلة: ${$('#sPhone').value}<br>${loc}<br>نبض: ${S.sens.hr||'—'} · أكسجين: ${S.sens.spo2||'—'}%`};fin('جاري تحديد الموقع…');
@@ -385,8 +416,8 @@ $('#bSOS').onclick=()=>emergency('ضغط زر النجدة');$('#bSosOff').oncli
 /* ---------- voice commands ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
 function setMode(m){S.mode=m;$$('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));$('#hMode').textContent='الوضع: '+$(`#modes [data-m="${m}"]`).textContent.replace(/^\S+\s/,'');
-  const msg={auto:'الوضع التلقائي',walk:'وضع الطريق، سأنبهك للعوائق',people:'وضع التعرف على الأشخاص',money:'وضع النقود، ضع الورقة أمام الكاميرا',med:'وضع الأدوية، ضع العلبة أمام الكاميرا',read:'وضع وصف المشهد',home:'وضع أماكن الدار. قل وين المطبخ مثلاً',hand:'وضع الإشارات. إصبع واحد: ماء. إصبعان: أكل. ثلاثة: نوم. أربعة: مساعدة. خمسة: مرحباً'}[m];say(msg,{urgent:true});if(m==='read'&&S.lastDets)describe(S.lastDets)}
-function command(t){log('🎙️ '+t);{const q=t.match(/^\s*(?:يا\s*عين|سؤال|اسألك|نسألك)[،,\s]+(.+)/);if(q)return askAI(q[1])}{const m=t.match(/(?:وين|أين|اين|خوذني|خذني|وصّلني|وصلني)\s+(?:ل|إلى|الى)?\s*(.+)/);if(m){const q=m[1].trim().replace(/[؟?]/g,'');const ps=[...new Set(S.samples.filter(s=>s.type==='place').map(s=>s.name))];const f=ps.find(n=>q.includes(n)||n.includes(q)||q.replace(/^ال/,'').includes(n.replace(/^ال/,'')));if(f)return startGuide(f)}}if(/قدام|قدّام|أمامي|امامي|شنوة|شنو|ماذا/.test(t))return describe(S.lastDets||[]);if(/فلوس|دينار|نقود|مال/.test(t))return setMode('money');if(/دوا|دواء|علاج/.test(t))return setMode('med');
+  const msg={auto:'الوضع التلقائي. سأنبّهك لكل ما هو مهمّ حولك',walk:'وضع الطريق، سأنبهك للعوائق',people:'وضع الأشخاص. سأخبرك عندما أتعرّف على أحد من عائلتك',money:'وضع النقود. ضع الورقة داخل الإطار، على بعد شبر من الكاميرا',med:'وضع الأدوية. ضع العلبة أمام الكاميرا، وسأقول لك اسمها ومتى تشربها',read:'وضع وصف المشهد. سأصف لك ما أمامك',home:'وضع أماكن الدار. قل وين المطبخ مثلاً',color:'وضع الألوان. قرّب الحاجة من الكاميرا وسأقول لك لونها',hand:'وضع الإشارات. إصبع واحد: ماء. إصبعان: أكل. ثلاثة: نوم. أربعة: مساعدة. خمسة: مرحباً'}[m];say(msg,{urgent:true});if(m==='read'&&S.lastDets)describe(S.lastDets)}
+function command(t){log('🎙️ '+t);if(/لون|ألوان|الوان|الألوان/.test(t)&&t.split(/\s+/).length<6)return sayColor(true);{const q=t.match(/^\s*(?:يا\s*عين|سؤال|اسألك|نسألك)[،,\s]+(.+)/);if(q)return askAI(q[1])}{const m=t.match(/(?:وين|أين|اين|خوذني|خذني|وصّلني|وصلني)\s+(?:ل|إلى|الى)?\s*(.+)/);if(m){const q=m[1].trim().replace(/[؟?]/g,'');const ps=[...new Set(S.samples.filter(s=>s.type==='place').map(s=>s.name))];const f=ps.find(n=>q.includes(n)||n.includes(q)||q.replace(/^ال/,'').includes(n.replace(/^ال/,'')));if(f)return startGuide(f)}}if(/قدام|قدّام|أمامي|امامي|شنوة|شنو|ماذا/.test(t))return describe(S.lastDets||[]);if(/فلوس|دينار|نقود|مال/.test(t))return setMode('money');if(/دوا|دواء|علاج/.test(t))return setMode('med');
   if(/شكون|من هذا|شخص/.test(t))return setMode('people');if(/طريق|نمشي|امشي/.test(t))return setMode('walk');if(/وقت|ساعة|الساعة|تاريخ/.test(t))return tellTime();if(/نجدة|عاوني|ساعدني|النجدة/.test(t))return emergency('طلب نجدة بالصوت');
   if(/نبض|قلب|صحة/.test(t))return say(`نبض القلب ${S.sens.hr||'غير متوفر'}، الأكسجين ${S.sens.spo2||'غير متوفر'}`,{urgent:true});if(/^\s*(?:المجموع|قداش المجموع)/.test(t))return say(`المجموع ${S.total} دينار`,{urgent:true});if(t.trim().split(/\s+/).length>=3)return askAI(t)}
 $('#bMic').onclick=()=>{if(!SR){say('الأوامر الصوتية غير متوفرة في هذا المتصفح',{urgent:true});return}if(S.mic){S.mic=false;rec.stop();$('#bMic').textContent='🎙️ تشغيل الأوامر الصوتية';$('#tMic').classList.remove('on');return}
@@ -416,7 +447,7 @@ async function loadModels(bar){
   try{const [a,b]=await Promise.all([p1,p2]);S.coco=a.m;S.net=b.m;console.log('models',a.cached,b.cached,(Date.now()-t0)+'ms')}finally{clearInterval(tick)}
 }
 (async()=>{load();renderClasses();renderMeds();pickVoice();const bar=$('#ldbar');
-  try{bar.style.width='15%';await startCam();S.dc=setInterval(darkCheck,2000);bar.style.width='35%';await loadModels(bar);bar.style.width='100%';loadHands();try{const tr=S.stream&&S.stream.getVideoTracks()[0];if(!tr||tr.readyState!=='live'||v.readyState<2)await startCam(S.camId)}catch(e){}$('#tAI').classList.add('on');$('#ldtxt').textContent='تعليم الأوراق النقدية التونسية…';await builtinMoney();$('#ldtxt').textContent='تعليم الأدوية…';await builtinMeds();renderClasses();renderPlaces();$('#ldbar').parentElement.remove();$('#ldtxt').innerHTML='<div style="font-size:15px;color:#8fb0bb;margin-bottom:14px">النماذج جاهزة ✓ الكاميرا ✓ الأدوية والنقود متعلّمة ✓</div><button id="bStart" class="pri" style="font-size:26px;padding:18px 46px;border-radius:18px">▶ ابدأ عين</button>';
+  try{bar.style.width='15%';await startCam();S.dc=setInterval(darkCheck,2000);bar.style.width='35%';await loadModels(bar);bar.style.width='100%';loadHands();moneyHistInit();autoBg();try{const tr=S.stream&&S.stream.getVideoTracks()[0];if(!tr||tr.readyState!=='live'||v.readyState<2)await startCam(S.camId)}catch(e){}$('#tAI').classList.add('on');$('#ldtxt').textContent='تعليم الأوراق النقدية التونسية…';await builtinMoney();$('#ldtxt').textContent='تعليم الأدوية…';await builtinMeds();renderClasses();renderPlaces();$('#ldbar').parentElement.remove();$('#ldtxt').innerHTML='<div style="font-size:15px;color:#8fb0bb;margin-bottom:14px">النماذج جاهزة ✓ الكاميرا ✓ الأدوية والنقود متعلّمة ✓</div><button id="bStart" class="pri" style="font-size:26px;padding:18px 46px;border-radius:18px">▶ ابدأ عين</button>';
     $('#bStart').onclick=()=>{try{speechSynthesis.cancel();speechSynthesis.resume();actx=actx||new AudioContext();actx.resume()}catch(e){}$('#loading').remove();say(`مرحباً، أنا عين، مساعدك الذكي. أنا جاهز.`,{urgent:true});loop()}}catch(e){$('#ldtxt').innerHTML='⚠️ '+e.message+'<br><small>اسمح باستعمال الكاميرا وتأكد من الإنترنت</small>'}})();
 </script>
 </body>
