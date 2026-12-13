@@ -36,6 +36,14 @@ button:hover{border-color:var(--acc)}button.pri{background:var(--acc);color:#042
 button.on{background:var(--acc2);border-color:var(--acc2);color:#031426;font-weight:700}button.bad{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700}
 .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.tabs button{flex:1;min-width:90px}
 .pane{display:none}.pane.on{display:block}
+.espSt{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#081a21}
+.espSt span{font-size:13px;color:var(--mut)}
+.espSt.ok{border-color:var(--acc);box-shadow:0 0 14px #2fd3b544}.espSt.ok span{color:var(--acc)}
+.espSt.wait{border-color:#e7b84a}.espSt.wait span{color:#e7b84a}
+.espSt.bad{border-color:#ff6b6b}.espSt.bad span{color:#ff8a8a}
+.espPrev{margin-top:10px;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:13px;border:1px solid var(--line)}
+.espPrev canvas{width:100%;height:100%;object-fit:contain;display:block}
+
 label{display:block;color:var(--mut);font-size:13px;margin:8px 0 4px}
 input,select{width:100%;font:inherit;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:#081a21;color:var(--tx)}
 .row{display:flex;gap:8px}.row>*{flex:1}
@@ -81,7 +89,7 @@ button{transition:transform .1s,box-shadow .2s,border-color .2s}button:active{tr
   <div><h1>عين AYN · المساعد الذكي</h1><small>نظارة ذكية للمكفوفين — منصة رعاية · مهرجان العلوم · قصر العلوم بالمنستير</small></div>
   <div class="pill">
     <span class="tag" id="tCam">الكاميرا</span><span class="tag" id="tAI">الذكاء الاصطناعي</span>
-    <span class="tag" id="tVoice">الصوت العربي</span><span class="tag" id="tMic">الأوامر الصوتية</span><span class="tag" id="tSer">الحساسات</span><span class="tag" id="tScr">الشاشة</span>
+    <span class="tag" id="tVoice">الصوت العربي</span><span class="tag" id="tMic">الأوامر الصوتية</span><span class="tag" id="tSer">الحساسات</span><span class="tag" id="tScr">الشاشة</span><span class="tag" id="tEsp">كاميرا النظارة</span>
   </div>
 </header>
 
@@ -117,6 +125,7 @@ button{transition:transform .1s,box-shadow .2s,border-color .2s}button:active{tr
 <section class="card">
   <div class="tabs">
     <button class="on" data-p="pSens">❤️ الحساسات</button>
+    <button data-p="pEsp">👓 كاميرا النظارة</button>
     <button data-p="pTeach">🧠 التعليم</button>
     <button data-p="pMed">💊 الأدوية</button>
     <button data-p="pMoney">💵 النقود</button>
@@ -174,6 +183,30 @@ button{transition:transform .1s,box-shadow .2s,border-color .2s}button:active{tr
     <div class="row" style="margin-top:8px"><button class="bad" id="bGuideStop">⏹️ إيقاف الإرشاد</button></div>
   </div>
 
+  <div class="pane" id="pEsp">
+    <div class="espSt" id="espSt"><b>👓 كاميرا النظارة (ESP32-CAM)</b><span id="espMsg">مطفية — الموقع يخدم بكاميرا الحاسوب.</span></div>
+    <div class="row" style="margin-top:10px"><div><label>عنوان الكاميرا</label><input id="espIp" value="192.168.4.1" dir="ltr"></div><div><label>الجودة</label><select id="espRes"><option value="qvga">سريعة 320×240</option><option value="vga" selected>عادية 640×480</option><option value="svga">عالية 800×600</option></select></div></div>
+    <div class="row"><button class="pri" id="bEspOn">▶ شغّل كاميرا النظارة</button><button id="bEspOff">💻 رجوع لكاميرا الحاسوب</button></div>
+    <div class="row"><button id="bEspRot">↻ تدوير الصورة</button><button id="bEspMir">⇋ عكس الصورة</button><a id="espOpen" target="_blank" rel="noopener" style="flex:1"><button style="width:100%">🔗 صفحة الكاميرا</button></a></div>
+    <label>💡 ضوء الكاميرا (فلاش)</label><input type="range" id="espFlash" min="0" max="255" step="5" value="0">
+    <div class="espPrev" id="espPrev"><span>المعاينة تظهر هنا كي تشعل كاميرا النظارة</span></div>
+    <div class="grid" style="margin-top:10px">
+      <div class="stat"><small>الصور/ثانية</small><b id="espFps">—</b><small>في الموقع</small></div>
+      <div class="stat"><small>الكاميرا</small><b id="espCamFps">—</b><small>صورة/ثانية</small></div>
+      <div class="stat"><small>الطريقة</small><b id="espMode">—</b><small>بث / صورة بصورة</small></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="espAuto" style="width:auto"> شغّلها وحدها كي الحاسوب يتصل بويفي AYN-CAM</label>
+    <div class="hint">
+      <b>كيفاش تخدم:</b><br>
+      1) شعّل الـ ESP32-CAM — الضوء الأحمر يرمش 3 مرات كي تكون جاهزة.<br>
+      2) حلّ موقع عين <b>قبل</b>، من بعد وصّل الحاسوب بالويفي <b dir="ltr">AYN-CAM</b> (كلمة السر <b dir="ltr">ayn12345</b>).<br>
+      3) اضغط «▶ شغّل كاميرا النظارة». كان Edge سألك على «الأجهزة في الشبكة المحلية» قول <b>سماح</b>.<br>
+      4) كان ما خدمتش: اضغط على القفل 🔒 جنب العنوان ← أذونات الموقع ← <b>المحتوى غير الآمن ← سماح</b>، وعاود حمّل الصفحة وأنت مازلت على الإنترنت.<br>
+      ⚠️ ويفي AYN-CAM ما فيهاش إنترنت: التعرّف على الأشياء والفلوس والأدوية والإشارات يخدم عادي، أما أسئلة الذكاء الاصطناعي و«وين أنا» يحتاجو إنترنت. الحل: اربط تيليفونك بالحاسوب بكابل USB (Partage de connexion USB) — الإنترنت يجي من الكابل والكاميرا من الويفي.<br>
+      🎙️ تنجم تقول: «كاميرا النظارة» ولا «كاميرا الحاسوب».
+    </div>
+  </div>
+
   <div class="pane" id="pSet">
     <div class="row"><div><label>نوع الصوت</label><select id="sGender"><option value="m" selected>صوت رجل</option><option value="f">صوت امرأة</option></select></div><div><label>الصوت</label><select id="sVoice"></select></div></div>
     <div class="row"><div><label>سرعة الكلام</label><input type="range" id="sRate" min="0.6" max="1.5" step="0.05" value="1"></div><div><label>دقة التعرّف (حدّ الثقة)</label><input type="range" id="sThr" min="0.6" max="0.95" step="0.01" value="0.80"></div></div>
@@ -215,7 +248,7 @@ function load(){try{S.samples=(JSON.parse(localStorage.getItem('ayn.samples')||'
 /* ---------- camera ---------- */
 const v=$('#v'),ov=$('#ov'),ctx=ov.getContext('2d'),work=document.createElement('canvas'),wctx=work.getContext('2d',{willReadFrequently:true});
 const BADCAM=/\bIR\b|infra|virtual|obs|snap|manycam/i;const MOBILE=/iPhone|iPad|Android/i.test(navigator.userAgent);
-async function startCam(id){if(S.stream)S.stream.getTracks().forEach(t=>{t.onended=t.onmute=null;t.stop()});
+async function startCam(id){if(S.esp){ESP.on=false;S.esp=false;try{ESP.ab&&ESP.ab.abort()}catch(e){}$("#tEsp").classList.remove("on");espState("","مطفية — الموقع يخدم بكاميرا الحاسوب.")}if(S.stream)S.stream.getTracks().forEach(t=>{t.onended=t.onmute=null;t.stop()});
   if(!id&&!MOBILE){try{const cs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.label);const good=cs.find(c=>!BADCAM.test(c.label));if(good)id=good.deviceId}catch(e){}}
   S.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:id?{deviceId:{exact:id},width:640,height:480}:(MOBILE?{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}}:{width:640,height:480})});v.srcObject=S.stream;await v.play();$('#tCam').classList.add('on');
   const tr=S.stream.getVideoTracks()[0];S.camId=tr.getSettings().deviceId;const re=()=>{if(S.reT)return;S.reT=setTimeout(async()=>{S.reT=null;log('🔄 إعادة تشغيل الكاميرا');try{await startCam(S.camId)}catch(e){log('⚠️ '+e.message)}},600)};tr.onended=re;tr.onmute=re;
@@ -223,7 +256,7 @@ async function startCam(id){if(S.stream)S.stream.getTracks().forEach(t=>{t.onend
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&v.paused)v.play().catch(()=>{})});
 
 let darkN=0;
-async function darkCheck(){if(v.readyState<2){if(v.paused)v.play().catch(()=>{});return}const c=document.createElement('canvas');c.width=32;c.height=24;const g=c.getContext('2d');g.drawImage(v,0,0,32,24);const d=g.getImageData(0,0,32,24).data;let s=0;for(let i=0;i<d.length;i+=4)s+=d[i]+d[i+1]+d[i+2];const m=s/(d.length/4)/3;
+async function darkCheck(){if(S.esp)return;if(v.readyState<2){if(v.paused)v.play().catch(()=>{});return}const c=document.createElement('canvas');c.width=32;c.height=24;const g=c.getContext('2d');g.drawImage(v,0,0,32,24);const d=g.getImageData(0,0,32,24).data;let s=0;for(let i=0;i<d.length;i+=4)s+=d[i]+d[i+1]+d[i+2];const m=s/(d.length/4)/3;
   if(m>=10){if(darkN>=2)$('#sub').textContent='✓ الكاميرا رجعت';darkN=0;return}darkN++;
   if(darkN===2){log('🔄 الصورة سوداء — إعادة تشغيل نفس الكاميرا');try{await startCam(S.camId)}catch(e){}}
   if(darkN===4){$('#sub').textContent='⚠️ الصورة سوداء: ثبّت غطاء الكاميرا، وسكّر أي برنامج ولا onglet آخر يستعمل الكاميرا';say('الصورة سوداء. ثبّت غطاء الكاميرا',{key:'dark',cool:20000})}
@@ -492,6 +525,72 @@ async function loadModels(bar){
 (async()=>{load();renderClasses();renderMeds();pickVoice();const bar=$('#ldbar');
   try{bar.style.width='15%';await startCam();S.dc=setInterval(darkCheck,2000);bar.style.width='35%';await loadModels(bar);bar.style.width='100%';loadHands();moneyHistInit();autoBg();try{const tr=S.stream&&S.stream.getVideoTracks()[0];if(!tr||tr.readyState!=='live'||v.readyState<2)await startCam(S.camId)}catch(e){}$('#tAI').classList.add('on');$('#ldtxt').textContent='تعليم الأوراق النقدية التونسية…';await builtinMoney();$('#ldtxt').textContent='تعليم الأدوية…';await builtinMeds();renderClasses();renderPlaces();$('#ldbar').parentElement.remove();$('#ldtxt').innerHTML='<div style="font-size:15px;color:#8fb0bb;margin-bottom:14px">النماذج جاهزة ✓ الكاميرا ✓ الأدوية والنقود متعلّمة ✓</div><button id="bStart" class="pri" style="font-size:26px;padding:18px 46px;border-radius:18px">▶ ابدأ عين</button>';
     $('#bStart').onclick=()=>{try{speechSynthesis.cancel();speechSynthesis.resume();actx=actx||new AudioContext();actx.resume()}catch(e){}$('#loading').remove();say(`مرحباً، أنا عين. سأكون عينيك اليوم، فقط اسألني.`,{urgent:true});loop()}}catch(e){$('#ldtxt').innerHTML='⚠️ '+e.message+'<br><small>اسمح باستعمال الكاميرا وتأكد من الإنترنت</small>'}})();
+</script>
+<script>
+/* ================= 👓 كاميرا النظارة ESP32-CAM ================= */
+const ESP={ip:localStorage.getItem('ayn.espip')||'192.168.4.1',on:false,ab:null,cv:null,g:null,rot:+(localStorage.getItem('ayn.esprot')||0),mir:localStorage.getItem('ayn.espmir')==='1',n:0,fps:0,last:0,dec:false,mode:'',lostSaid:false,auto:localStorage.getItem('ayn.espauto')==='1'};
+const espSleep=ms=>new Promise(r=>setTimeout(r,ms));
+const espUrl=(p,port)=>`http://${ESP.ip}${port?':'+port:''}${p}`;
+function espState(k,msg){const b=$('#espSt');if(!b)return;b.className='espSt '+k;$('#espMsg').textContent=msg}
+async function espFetch(u,o={}){const opt={cache:'no-store',...o};
+  for(const t of ['local','private']){try{return await fetch(u,{...opt,targetAddressSpace:t})}catch(e){if(opt.signal&&opt.signal.aborted)throw e;if(!(e instanceof TypeError))throw e}}
+  return await fetch(u,opt)}
+function espDraw(bmp){const W=640,H=480,c=ESP.cv,g=ESP.g,r=((ESP.rot%360)+360)%360;
+  g.save();g.fillStyle='#000';g.fillRect(0,0,W,H);g.translate(W/2,H/2);g.rotate(r*Math.PI/180);if(ESP.mir)g.scale(-1,1);
+  const sw=r%180?bmp.height:bmp.width,sh=r%180?bmp.width:bmp.height,k=Math.min(W/sw,H/sh);
+  g.drawImage(bmp,-bmp.width*k/2,-bmp.height*k/2,bmp.width*k,bmp.height*k);g.restore();if(bmp.close)bmp.close();
+  ESP.n++;ESP.last=Date.now();if(ESP.lostSaid){ESP.lostSaid=false;espState('ok','متصلة ✓ — عين تشوف بكاميرا النظارة.');say('رجعت كاميرا النظارة',{urgent:true})}}
+function espIdx(b,m,from){for(let i=from;i<b.length-1;i++)if(b[i]===0xFF&&b[i+1]===m)return i;return -1}
+async function espStream(){ESP.ab=new AbortController();const res=await espFetch(espUrl('/stream',81),{signal:ESP.ab.signal});
+  if(!res.ok||!res.body)throw new Error('HTTP '+res.status);ESP.mode='بث';$('#espMode').textContent='بث مباشر';
+  const rd=res.body.getReader();let buf=new Uint8Array(0);
+  while(ESP.on){const {done,value}=await rd.read();if(done)throw new Error('انقطع البث');
+    const nb=new Uint8Array(buf.length+value.length);nb.set(buf);nb.set(value,buf.length);buf=nb;let jpg=null;
+    for(;;){const s=espIdx(buf,0xD8,0);if(s<0){buf=buf.length?buf.slice(-1):buf;break}
+      const e=espIdx(buf,0xD9,s+2);if(e<0){if(s>0)buf=buf.slice(s);break}
+      jpg=buf.slice(s,e+2);buf=buf.slice(e+2)}
+    if(buf.length>3e6)buf=new Uint8Array(0);
+    if(jpg&&!ESP.dec){ESP.dec=true;createImageBitmap(new Blob([jpg],{type:'image/jpeg'})).then(espDraw).catch(()=>{}).finally(()=>ESP.dec=false)}}}
+async function espPoll(){ESP.mode='صور';$('#espMode').textContent='صورة بصورة';
+  while(ESP.on){ESP.ab=new AbortController();const r=await espFetch(espUrl('/capture?t='+Date.now()),{signal:ESP.ab.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status);espDraw(await createImageBitmap(await r.blob()))}}
+async function espRun(){let fails=0;
+  while(ESP.on){try{await espStream()}catch(e){if(!ESP.on)break;
+      try{await espPoll()}catch(e2){if(!ESP.on)break;fails++;
+        if(Date.now()-ESP.last>4000){espState('bad','ما نوصلش للكاميرا ('+ESP.ip+') — نعاود نجرّب… ثبّت إنك متصل بويفي AYN-CAM.');
+          if(!ESP.lostSaid){ESP.lostSaid=true;say('انقطعت كاميرا النظارة، نحاول نرجعها',{urgent:true});log('⚠️ كاميرا النظارة: '+(e2.message||e2))}}
+        await espSleep(Math.min(4000,800*fails))}}}}
+setInterval(()=>{if(!ESP.on)return;ESP.fps=ESP.n;ESP.n=0;$('#espFps').textContent=ESP.fps;
+  if(Date.now()-ESP.last>5000&&ESP.ab){try{ESP.ab.abort()}catch(e){}}},1000);
+setInterval(async()=>{if(!ESP.on)return;try{const j=await(await espFetch(espUrl('/status'),{signal:AbortSignal.timeout(2500)})).json();$('#espCamFps').textContent=(+j.fps).toFixed(0)}catch(e){}},3000);
+async function startEsp(){if(ESP.on)return true;
+  ESP.ip=(($('#espIp')&&$('#espIp').value)||ESP.ip||'192.168.4.1').trim().replace(/^https?:\/\//,'').replace(/\/.*$/,'');localStorage.setItem('ayn.espip',ESP.ip);
+  $('#espOpen').href='http://'+ESP.ip+'/';espState('wait','نتصل بكاميرا النظارة على '+ESP.ip+' …');
+  try{const j=await(await espFetch(espUrl('/status'),{signal:AbortSignal.timeout(4000)})).json();log('👓 لقيت '+(j.name||'الكاميرا')+' — '+j.res)}
+  catch(e){espState('bad','ما لقيتش كاميرا النظارة. وصّل الحاسوب بويفي AYN-CAM وثبّت إنها شاعلة (شوف الشرح لوطة).');log('⚠️ كاميرا النظارة ما جاوبتش: '+(e.message||e));say('ما لقيتش كاميرا النظارة. ثبّت الويفي',{urgent:true});return false}
+  if(!ESP.cv){ESP.cv=document.createElement('canvas');ESP.cv.width=640;ESP.cv.height=480;ESP.g=ESP.cv.getContext('2d')}
+  ESP.g.fillStyle='#000';ESP.g.fillRect(0,0,640,480);$('#espPrev').innerHTML='';$('#espPrev').appendChild(ESP.cv);
+  if(S.stream)S.stream.getTracks().forEach(t=>{t.onended=t.onmute=null;t.stop()});
+  ESP.on=true;S.esp=true;ESP.last=Date.now();ESP.lostSaid=false;
+  const st=ESP.cv.captureStream(20);S.stream=st;v.srcObject=st;v.play().catch(()=>{});
+  espRun();try{await espFetch(espUrl('/control?res='+$('#espRes').value))}catch(e){}
+  $('#tEsp').classList.add('on');$('#tCam').classList.add('on');espState('ok','متصلة ✓ — عين تشوف بكاميرا النظارة.');
+  log('👓 كاميرا النظارة تخدم');say('تم تشغيل كاميرا النظارة. الآن أرى بعيون النظارة',{urgent:true});return true}
+async function stopEsp(noRestart){if(!ESP.on&&!S.esp)return;ESP.on=false;S.esp=false;try{ESP.ab&&ESP.ab.abort()}catch(e){}
+  if(S.stream)S.stream.getTracks().forEach(t=>t.stop());S.stream=null;$('#tEsp').classList.remove('on');
+  espState('','مطفية — الموقع يخدم بكاميرا الحاسوب.');$('#espMode').textContent='—';$('#espFps').textContent='—';$('#espCamFps').textContent='—';
+  log('💻 رجوع لكاميرا الحاسوب');if(!noRestart){try{await startCam(S.camId)}catch(e){log('⚠️ '+e.message)}say('رجعت لكاميرا الحاسوب',{urgent:true})}}
+(function(){$('#espIp').value=ESP.ip;$('#espOpen').href='http://'+ESP.ip+'/';$('#espAuto').checked=ESP.auto;
+  $('#bEspOn').onclick=()=>startEsp();$('#bEspOff').onclick=()=>stopEsp();
+  $('#bEspRot').onclick=()=>{ESP.rot=(ESP.rot+90)%360;localStorage.setItem('ayn.esprot',ESP.rot);log('↻ تدوير '+ESP.rot+'°')};
+  $('#bEspMir').onclick=()=>{ESP.mir=!ESP.mir;localStorage.setItem('ayn.espmir',ESP.mir?'1':'0')};
+  let ft=null;$('#espFlash').oninput=e=>{clearTimeout(ft);ft=setTimeout(()=>espFetch(espUrl('/control?flash='+e.target.value)).catch(()=>{}),120)};
+  $('#espRes').onchange=e=>espFetch(espUrl('/control?res='+e.target.value)).catch(()=>{});
+  $('#espAuto').onchange=e=>{ESP.auto=e.target.checked;localStorage.setItem('ayn.espauto',ESP.auto?'1':'0')};
+  setInterval(async()=>{if(!ESP.auto||ESP.on||!S.stream&&!v.srcObject)return;try{const r=await espFetch(espUrl('/status'),{signal:AbortSignal.timeout(1500)});if(r.ok)startEsp()}catch(e){}},5000);
+  const _cmd=command;command=function(t){if(/كاميرا\s*(ال)?نظار|كاميرا\s*(ال)?نضار|عين\s*النظارة/.test(t)){log('🎙️ '+t);startEsp();return}
+    if(/كاميرا\s*(ال)?حاسوب|كاميرا\s*(ال)?كمبيوتر|كاميرا\s*(ال)?بيسي/.test(t)){log('🎙️ '+t);stopEsp();return}return _cmd.apply(this,arguments)};
+})();
 </script>
 </body>
 </html>
