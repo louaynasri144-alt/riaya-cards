@@ -186,6 +186,7 @@ button{transition:transform .1s,box-shadow .2s,border-color .2s}button:active{tr
   <div class="pane" id="pEsp">
     <div class="espSt" id="espSt"><b>👓 كاميرا النظارة (ESP32-CAM)</b><span id="espMsg">مطفية — الموقع يخدم بكاميرا الحاسوب.</span></div>
     <div class="row" style="margin-top:10px"><div><label>عنوان الكاميرا</label><input id="espIp" value="192.168.4.1" dir="ltr"></div><div><label>الجودة</label><select id="espRes"><option value="qvga">سريعة 320×240</option><option value="vga" selected>عادية 640×480</option><option value="svga">عالية 800×600</option></select></div></div>
+    <div class="row"><button class="pri" id="bEspUsb">🔌 ربط كاميرا النظارة بالـ USB (بلا ويفي)</button></div>
     <div class="row"><button class="pri" id="bEspOn">▶ شغّل كاميرا النظارة</button><button id="bEspOff">💻 رجوع لكاميرا الحاسوب</button></div>
     <div class="row"><button id="bEspRot">↻ تدوير الصورة</button><button id="bEspMir">⇋ عكس الصورة</button><a id="espOpen" target="_blank" rel="noopener" style="flex:1"><button style="width:100%">🔗 صفحة الكاميرا</button></a></div>
     <label>💡 ضوء الكاميرا (فلاش)</label><input type="range" id="espFlash" min="0" max="255" step="5" value="0">
@@ -197,7 +198,7 @@ button{transition:transform .1s,box-shadow .2s,border-color .2s}button:active{tr
     </div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="espAuto" style="width:auto"> شغّلها وحدها كي الحاسوب يتصل بويفي AYN-CAM</label>
     <div class="hint">
-      <b>كيفاش تخدم:</b><br>
+      <b>✅ الطريقة الأسهل — USB (بلا ويفي، والإنترنت يبقى خدام):</b><br>ركّب الـ ESP32-CAM بالكابل في الحاسوب، سكّر Serial Monitor متاع Arduino، واضغط «🔌 ربط كاميرا النظارة بالـ USB» واختار البور (COM) — مرة وحدة برك. من بعد كل ما تركّبها تتربط وحدها وعين تبدّل لكاميرا النظارة.<br><br><b>بالويفي (كان الكاميرا موش مركّبة بالكابل):</b><br>
       1) شعّل الـ ESP32-CAM — الضوء الأحمر يرمش 3 مرات كي تكون جاهزة.<br>
       2) حلّ موقع عين <b>قبل</b>، من بعد وصّل الحاسوب بالويفي <b dir="ltr">AYN-CAM</b> (كلمة السر <b dir="ltr">ayn12345</b>).<br>
       3) اضغط «▶ شغّل كاميرا النظارة». كان Edge سألك على «الأجهزة في الشبكة المحلية» قول <b>سماح</b>.<br>
@@ -397,11 +398,12 @@ function scrCmd(j){log('📟 الشاشة: '+j.cmd+(j.v?' '+j.v:''));const c=j.c
 const PORTS=new Set();
 async function attachPort(port,why){if(PORTS.has(port))return;PORTS.add(port);
   try{if(!port.readable)await port.open({baudRate:115200,bufferSize:8192})}catch(e){PORTS.delete(port);log('⚠️ USB: '+e.message+' (سكّر Serial Monitor متاع Arduino)');return}
-  const rd=port.readable.pipeThrough(new TextDecoderStream()).getReader();let buf='',sens=false;
+  const rd=port.readable.pipeThrough(new TextDecoderStream()).getReader();let buf='',sens=false,cam=false;
   try{for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!l.startsWith('{'))continue;let j;try{j=JSON.parse(l)}catch(e){continue}
+      if(j.src==='cam'){cam=true;try{await rd.cancel()}catch(e){}break}
       if(j.src==='screen'){if(SCR.port!==port){SCR.port=port;try{SCR.w=port.writable.getWriter()}catch(e){}$('#bScr').textContent='📟 الشاشة متصلة ✓';$('#tScr')&&$('#tScr').classList.add('on');log('📟 الشاشة اتّربطت ('+why+')');scrStatus();scrMsg($('#sub').textContent||'مرحباً، أنا عين');if(!SCR.iv)SCR.iv=setInterval(scrStatus,1000)}if(j.cmd)scrCmd(j)}
       else{if(!sens){sens=true;$('#tSer').classList.add('on');log('🔌 الحساسات اتّربطت ('+why+')')}onSens(j)}}}}
-  catch(e){}finally{PORTS.delete(port);if(SCR.port===port){SCR.port=null;SCR.w=null;$('#bScr').textContent='📟 ربط الشاشة اللمسية (ESP32 CYD)';$('#tScr')&&$('#tScr').classList.remove('on');log('📟 الشاشة تفصلت')}if(sens)$('#tSer').classList.remove('on');try{await port.close()}catch(e){}}}
+  catch(e){}finally{if(cam){espUsbStart(port);return}PORTS.delete(port);if(SCR.port===port){SCR.port=null;SCR.w=null;$('#bScr').textContent='📟 ربط الشاشة اللمسية (ESP32 CYD)';$('#tScr')&&$('#tScr').classList.remove('on');log('📟 الشاشة تفصلت')}if(sens)$('#tSer').classList.remove('on');try{await port.close()}catch(e){}}}
 async function autoPorts(why){if(!('serial'in navigator))return;try{for(const p of await navigator.serial.getPorts())attachPort(p,why)}catch(e){}}
 if('serial'in navigator){navigator.serial.addEventListener('connect',e=>setTimeout(()=>attachPort(e.target,'تركيب USB'),1500));autoPorts('تلقائي');setInterval(()=>autoPorts('تلقائي'),5000)}
 $('#bScr').onclick=async()=>{if(!('serial'in navigator)){say('افتح الصفحة في متصفح إيدج أو كروم',{urgent:true});return}
@@ -561,31 +563,55 @@ async function espRun(){let fails=0;
           if(!ESP.lostSaid){ESP.lostSaid=true;say('انقطعت كاميرا النظارة، نحاول نرجعها',{urgent:true});log('⚠️ كاميرا النظارة: '+(e2.message||e2))}}
         await espSleep(Math.min(4000,800*fails))}}}}
 setInterval(()=>{if(!ESP.on)return;ESP.fps=ESP.n;ESP.n=0;$('#espFps').textContent=ESP.fps;
-  if(Date.now()-ESP.last>5000&&ESP.ab){try{ESP.ab.abort()}catch(e){}}},1000);
-setInterval(async()=>{if(!ESP.on)return;try{const j=await(await espFetch(espUrl('/status'),{signal:AbortSignal.timeout(2500)})).json();$('#espCamFps').textContent=(+j.fps).toFixed(0)}catch(e){}},3000);
-async function startEsp(){if(ESP.on)return true;
+  if(Date.now()-ESP.last>5000&&ESP.ab){try{ESP.ab.abort()}catch(e){}}
+  if(ESP.usbPort&&Date.now()-ESP.last>4000&&!ESP.lostSaid){ESP.lostSaid=true;espState('bad','الصورة وقفت في الـ USB — ثبّت الكابل.');say('انقطعت كاميرا النظارة',{urgent:true})}},1000);
+setInterval(async()=>{if(!ESP.on)return;if(ESP.usbPort){$('#espCamFps').textContent=ESP.fps;return}try{const j=await(await espFetch(espUrl('/status'),{signal:AbortSignal.timeout(2500)})).json();$('#espCamFps').textContent=(+j.fps).toFixed(0)}catch(e){}},3000);
+async function startEsp(){if(ESP.on)return true;const usb=!!ESP.usbPort;
   ESP.ip=(($('#espIp')&&$('#espIp').value)||ESP.ip||'192.168.4.1').trim().replace(/^https?:\/\//,'').replace(/\/.*$/,'');localStorage.setItem('ayn.espip',ESP.ip);
   $('#espOpen').href='http://'+ESP.ip+'/';espState('wait','نتصل بكاميرا النظارة على '+ESP.ip+' …');
-  try{const j=await(await espFetch(espUrl('/status'),{signal:AbortSignal.timeout(4000)})).json();log('👓 لقيت '+(j.name||'الكاميرا')+' — '+j.res)}
+  if(!usb)try{const j=await(await espFetch(espUrl('/status'),{signal:AbortSignal.timeout(4000)})).json();log('👓 لقيت '+(j.name||'الكاميرا')+' — '+j.res)}
   catch(e){espState('bad','ما لقيتش كاميرا النظارة. وصّل الحاسوب بويفي AYN-CAM وثبّت إنها شاعلة (شوف الشرح لوطة).');log('⚠️ كاميرا النظارة ما جاوبتش: '+(e.message||e));say('ما لقيتش كاميرا النظارة. ثبّت الويفي',{urgent:true});return false}
   if(!ESP.cv){ESP.cv=document.createElement('canvas');ESP.cv.width=640;ESP.cv.height=480;ESP.g=ESP.cv.getContext('2d')}
   ESP.g.fillStyle='#000';ESP.g.fillRect(0,0,640,480);$('#espPrev').innerHTML='';$('#espPrev').appendChild(ESP.cv);
   if(S.stream)S.stream.getTracks().forEach(t=>{t.onended=t.onmute=null;t.stop()});
   ESP.on=true;S.esp=true;ESP.last=Date.now();ESP.lostSaid=false;
   const st=ESP.cv.captureStream(20);S.stream=st;v.srcObject=st;v.play().catch(()=>{});
-  espRun();try{await espFetch(espUrl('/control?res='+$('#espRes').value))}catch(e){}
+  if(usb){$('#espMode').textContent='USB';espCtl('res',$('#espRes').value)}else{espRun();try{await espFetch(espUrl('/control?res='+$('#espRes').value))}catch(e){}}
   $('#tEsp').classList.add('on');$('#tCam').classList.add('on');espState('ok','متصلة ✓ — عين تشوف بكاميرا النظارة.');
   log('👓 كاميرا النظارة تخدم');say('تم تشغيل كاميرا النظارة. الآن أرى بعيون النظارة',{urgent:true});return true}
 async function stopEsp(noRestart){if(!ESP.on&&!S.esp)return;ESP.on=false;S.esp=false;try{ESP.ab&&ESP.ab.abort()}catch(e){}
   if(S.stream)S.stream.getTracks().forEach(t=>t.stop());S.stream=null;$('#tEsp').classList.remove('on');
   espState('','مطفية — الموقع يخدم بكاميرا الحاسوب.');$('#espMode').textContent='—';$('#espFps').textContent='—';$('#espCamFps').textContent='—';
   log('💻 رجوع لكاميرا الحاسوب');if(!noRestart){try{await startCam(S.camId)}catch(e){log('⚠️ '+e.message)}say('رجعت لكاميرا الحاسوب',{urgent:true})}}
+function espCtl(k,v){if(ESP.usbW){const m=k==='flash'?'F'+v:'R'+String(v)[0];ESP.usbW.write(new TextEncoder().encode(m+'\n')).catch(()=>{});return}
+  espFetch(espUrl('/control?'+k+'='+v)).catch(()=>{})}
+function espJpeg(){let buf=new Uint8Array(0);return v=>{const nb=new Uint8Array(buf.length+v.length);nb.set(buf);nb.set(v,buf.length);buf=nb;let jpg=null;
+  for(;;){const s=espIdx(buf,0xD8,0);if(s<0){buf=buf.length?buf.slice(-1):buf;break}const e=espIdx(buf,0xD9,s+2);if(e<0){if(s>0)buf=buf.slice(s);break}jpg=buf.slice(s,e+2);buf=buf.slice(e+2)}
+  if(buf.length>3e6)buf=new Uint8Array(0);return jpg}}
+async function espUsbStart(port){PORTS.add(port);const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  log('👓 لقيت كاميرا النظارة في الـ USB — نبدّل للسرعة العالية…');
+  try{for(let i=0;i<30&&port.readable&&port.readable.locked;i++)await wait(50);
+    const w=port.writable.getWriter();await w.write(new TextEncoder().encode('HS2000000\n'));w.releaseLock();await wait(150);
+    for(let i=0;i<20;i++){try{await port.close();break}catch(e){await wait(100)}}
+    await wait(250);await port.open({baudRate:2000000,bufferSize:1<<20});
+  }catch(e){log('⚠️ كاميرا USB: '+e.message);PORTS.delete(port);try{await port.close()}catch(_){}return}
+  ESP.usbPort=port;ESP.usbW=port.writable.getWriter();ESP.last=Date.now();ESP.lostSaid=false;
+  const K=()=>ESP.usbW&&ESP.usbW.write(new TextEncoder().encode('K\n')).catch(()=>{});K();const ka=setInterval(K,700);
+  $('#espMode').textContent='USB';$('#tEsp').classList.add('on');log('👓 كاميرا النظارة متصلة بالـ USB ✓');
+  if(!ESP.on)startEsp();else{espState('ok','متصلة ✓ بالـ USB — عين تشوف بكاميرا النظارة.');espCtl('res',$('#espRes').value)}
+  const rd=port.readable.getReader(),feed=espJpeg();
+  try{for(;;){const{value,done}=await rd.read();if(done)break;const jpg=feed(value);
+      if(jpg&&!ESP.dec){ESP.dec=true;createImageBitmap(new Blob([jpg],{type:'image/jpeg'})).then(b=>{if(ESP.cv)espDraw(b);else b.close&&b.close()}).catch(()=>{}).finally(()=>ESP.dec=false)}}}
+  catch(e){}
+  finally{clearInterval(ka);try{rd.releaseLock()}catch(e){}try{ESP.usbW.releaseLock()}catch(e){}ESP.usbW=null;ESP.usbPort=null;PORTS.delete(port);try{await port.close()}catch(e){}
+    log('👓 كاميرا النظارة تفصلت من الـ USB');if(ESP.on){espState('bad','كاميرا النظارة تفصلت — عاود ركّبها وتتربط وحدها.');say('انقطعت كاميرا النظارة',{urgent:true})}}}
 (function(){$('#espIp').value=ESP.ip;$('#espOpen').href='http://'+ESP.ip+'/';$('#espAuto').checked=ESP.auto;
   $('#bEspOn').onclick=()=>startEsp();$('#bEspOff').onclick=()=>stopEsp();
   $('#bEspRot').onclick=()=>{ESP.rot=(ESP.rot+90)%360;localStorage.setItem('ayn.esprot',ESP.rot);log('↻ تدوير '+ESP.rot+'°')};
   $('#bEspMir').onclick=()=>{ESP.mir=!ESP.mir;localStorage.setItem('ayn.espmir',ESP.mir?'1':'0')};
-  let ft=null;$('#espFlash').oninput=e=>{clearTimeout(ft);ft=setTimeout(()=>espFetch(espUrl('/control?flash='+e.target.value)).catch(()=>{}),120)};
-  $('#espRes').onchange=e=>espFetch(espUrl('/control?res='+e.target.value)).catch(()=>{});
+  let ft=null;$('#espFlash').oninput=e=>{clearTimeout(ft);ft=setTimeout(()=>espCtl('flash',e.target.value),120)};
+  $('#espRes').onchange=e=>espCtl('res',e.target.value);
+  $('#bEspUsb').onclick=async()=>{if(!('serial'in navigator)){say('افتح الصفحة في إيدج أو كروم',{urgent:true});return}try{const p=await navigator.serial.requestPort();attachPort(p,'يدوي')}catch(e){log('⚠️ '+e.message)}};
   $('#espAuto').onchange=e=>{ESP.auto=e.target.checked;localStorage.setItem('ayn.espauto',ESP.auto?'1':'0')};
   setInterval(async()=>{if(!ESP.auto||ESP.on||!S.stream&&!v.srcObject)return;try{const r=await espFetch(espUrl('/status'),{signal:AbortSignal.timeout(1500)});if(r.ok)startEsp()}catch(e){}},5000);
   const _cmd=command;command=function(t){if(/كاميرا\s*(ال)?نظار|كاميرا\s*(ال)?نضار|عين\s*النظارة/.test(t)){log('🎙️ '+t);startEsp();return}
